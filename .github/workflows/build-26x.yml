@@ -15,11 +15,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.7.1'
-      - name: Configure 26.x build
-        run: cp gradle-26x.properties gradle.properties
       - name: Compile and build
-        run: gradle --no-daemon --max-workers=1 --build-file build-26x.gradle clean build
+        run: gradle --no-daemon --max-workers=1 --project-dir build26x clean build
       - uses: actions/upload-artifact@v4
         with:
           name: keyswitch-minecraft-26.3
-          path: build/libs/*.jar
+          path: build26x/build/libs/*.jar
