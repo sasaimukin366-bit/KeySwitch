@@ -6,6 +6,7 @@ import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.text.Text;
 import ru.layoutswitcher.KeySwitchConfig;
 import ru.layoutswitcher.LayoutDictionary;
@@ -157,8 +158,35 @@ public final class KeySwitchModMenu implements ModMenuApi {
         private int rows = 8;
         private TextFieldWidget search;
         private ButtonWidget favoritesButton;
+        private LanguageScrollSlider scrollSlider;
         private int offset;
         private boolean favoritesOnly;
+
+        private final class LanguageScrollSlider extends SliderWidget {
+            LanguageScrollSlider(int x, int y, int width) {
+                super(x, y, width, 20, Text.literal("Scroll"),
+                        maxOffset() == 0 ? 0.0 : (double) offset / maxOffset());
+            }
+
+            @Override
+            protected void updateMessage() {
+                setMessage(Text.literal("Scroll: " + Math.round(value * 100) + "%"));
+            }
+
+            @Override
+            protected void applyValue() {
+                int nextOffset = (int) Math.round(value * maxOffset());
+                if (nextOffset != offset) {
+                    offset = nextOffset;
+                    rebuildRows();
+                }
+            }
+
+            void syncToOffset() {
+                value = maxOffset() == 0 ? 0.0 : (double) offset / maxOffset();
+                updateMessage();
+            }
+        }
 
         LanguagePickerScreen(Screen parent, boolean command) {
             super(Text.literal(tr("Select language")));
@@ -171,7 +199,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             int listWidth = Math.min(340, width - 32);
             int x = (width - listWidth) / 2;
             int y = Math.max(26, height / 2 - 125);
-            rows = Math.max(1, Math.min(8, (height - (y + 48) - 54) / 22));
+            rows = Math.max(1, Math.min(8, (height - (y + 48) - 82) / 22));
 
             search = addDrawableChild(new TextFieldWidget(textRenderer, x, y, listWidth, 20,
                     Text.literal(tr("Search languages..."))));
@@ -191,22 +219,19 @@ public final class KeySwitchModMenu implements ModMenuApi {
             }).dimensions(x, y + 25, listWidth, 20).build());
 
             rebuildRows();
-            int footerY = height - 28;
-            int navWidth = (listWidth - 8) / 3;
-            addDrawableChild(ButtonWidget.builder(Text.literal(tr("Previous")), button -> {
-                offset = Math.max(0, offset - rows);
-                rebuildRows();
-            }).dimensions(x, footerY, navWidth, 20).build());
-            addDrawableChild(ButtonWidget.builder(Text.literal(tr("Next")), button -> {
-                offset = Math.min(Math.max(0, filtered.size() - rows), offset + rows);
-                rebuildRows();
-            }).dimensions(x + navWidth + 4, footerY, navWidth, 20).build());
+
+            scrollSlider = addDrawableChild(new LanguageScrollSlider(x, height - 52, listWidth));
+
             addDrawableChild(ButtonWidget.builder(Text.literal(tr("Back")), button -> close())
-                    .dimensions(x + 2 * (navWidth + 4), footerY, listWidth - 2 * (navWidth + 4), 20).build());
+                    .dimensions(x, height - 28, listWidth, 20).build());
         }
 
         private Text favoritesText() {
             return Text.literal((favoritesOnly ? "★ " : "☆ ") + tr("Favorites only"));
+        }
+
+        private int maxOffset() {
+            return Math.max(0, filtered.size() - rows);
         }
 
         private void filter() {
@@ -220,7 +245,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             }
             filtered.sort((a, b) -> Boolean.compare(
                     KeySwitchConfig.isFavorite(b.id()), KeySwitchConfig.isFavorite(a.id())));
-            offset = Math.min(offset, Math.max(0, filtered.size() - rows));
+            offset = Math.min(offset, maxOffset());
         }
 
         private void rebuildRows() {
@@ -229,6 +254,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             // Remove only language-row controls. Footer navigation and Back stay attached to the screen.
             for (ButtonWidget rowButton : rowButtons) remove(rowButton);
             rowButtons.clear();
+            if (scrollSlider != null) scrollSlider.syncToOffset();
             int x = search.getX();
             int y = search.getY() + 48;
             int width = search.getWidth();
@@ -262,7 +288,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             context.drawCenteredTextWithShadow(textRenderer, key, width / 2, Math.max(8, search.getY() - 18), 0xFFFFFF);
             context.drawTextWithShadow(textRenderer, (filtered.isEmpty() ? "0" : (offset + 1) + "-" +
                     Math.min(offset + rows, filtered.size())) + " / " + filtered.size(),
-                    search.getX(), height - 48, 0xA0A0A0);
+                    search.getX(), height - 64, 0xA0A0A0);
         }
 
         @Override
