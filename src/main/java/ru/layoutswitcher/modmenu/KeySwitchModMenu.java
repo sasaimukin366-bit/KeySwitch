@@ -23,8 +23,8 @@ public final class KeySwitchModMenu implements ModMenuApi {
         int gx=(int)((Util.getMeasuringTimeMs()/18L)%(w+180))-90;
         c.fillGradient(gx-100,0,gx+100,h,0x183E9BFF,0x003E9BFF);
         int x=w/2-172,y=h/2-112;
-        c.fill(x-2,y-2,x+174,y+226,EDGE);
-        c.fillGradient(x,y,x+172,y+224,PANEL,0xF51A203A);
+        c.fill(x-2,y-2,x+174,y+354,EDGE);
+        c.fillGradient(x,y,x+172,y+352,PANEL,0xF51A203A);
         c.fill(x+14,y+43,x+158,y+45,ACCENT);
     }
     private static String lang(String id) { var l=LayoutDictionary.get(id); return l==null?id:l.name(); }
