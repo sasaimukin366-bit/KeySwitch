@@ -6,6 +6,8 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.util.Identifier;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import ru.layoutswitcher.KeySwitchConfig;
@@ -34,6 +36,9 @@ public final class KeySwitchModMenu implements ModMenuApi {
     private static final int PURPLE = 0xFFC09AB5;
     private static final int BORDER = 0xFF454D51;
     private static final int AMBER = 0xFFD4A878;
+    private static final Identifier PANEL_TEXTURE = Identifier.of("keyswitch", "textures/gui/panel_tile.png");
+    private static final Identifier CORNER_TEXTURE = Identifier.of("keyswitch", "textures/gui/corner_accent.png");
+    private static String tr(String en, String ru) { return "ru".equals(KeySwitchConfig.getUiLanguage()) ? ru : en; }
 
     private static Text txt(String value) {
         return Text.literal(value);
@@ -64,6 +69,8 @@ public final class KeySwitchModMenu implements ModMenuApi {
         context.fill(x - 5, y + 6, x + width + 5, y + height + 6, 0x55000000);
         context.fill(x - 1, y - 1, x + width + 1, y + height + 1, BORDER);
         context.fill(x, y, x + width, y + height, PANEL);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, PANEL_TEXTURE, x, y, 0, 0, width, height, 64, 64);
+        context.fill(x, y, x + width, y + height, 0xAA202529);
         int innerWidth = width - 2;
         context.fill(x + 1, y + 1, x + 1 + innerWidth / 3, y + 3, AMBER);
         context.fill(x + 1 + innerWidth / 3, y + 1, x + 1 + innerWidth * 2 / 3, y + 3, CYAN);
@@ -101,7 +108,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
         @Override
         protected void init() {
             panelW = Math.min(520, width - 32);
-            panelH = Math.min(340, height - 24);
+            panelH = Math.min(390, height - 24);
             panelX = (width - panelW) / 2;
             panelY = (height - panelH) / 2;
         }
@@ -120,19 +127,20 @@ public final class KeySwitchModMenu implements ModMenuApi {
             context.fill(left + 16, panelY + 19, left + 28, panelY + 22, CYAN);
             context.fill(left + 28, panelY + 19, left + 40, panelY + 22, PURPLE);
             context.fill(left + 4, panelY + 22, left + 7, panelY + 55, BLUE);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, CORNER_TEXTURE, left + 4, panelY + 19, 0, 0, 36, 36, 64, 64);
             centered(context, textRenderer, "K", left + 23, panelY + 29, WHITE);
             context.drawTextWithShadow(textRenderer, "KeySwitch", left + 57, panelY + 18, WHITE);
-            context.drawTextWithShadow(textRenderer, "LAYOUT SWITCHER", left + 58, panelY + 39, MUTED);
+            context.drawTextWithShadow(textRenderer, tr("LAYOUT SWITCHER", "ПЕРЕКЛЮЧЕНИЕ РАСКЛАДКИ"), left + 58, panelY + 39, MUTED);
 
             int stateW = 76;
             int stateX = right - stateW;
             context.fill(stateX, panelY + 24, right, panelY + 45, enabled ? 0xFF29483F : 0xFF41474A);
             context.fill(stateX + 7, panelY + 31, stateX + 13, panelY + 37, enabled ? CYAN : MUTED);
-            centered(context, textRenderer, enabled ? "ENABLED" : "DISABLED", stateX + 48, panelY + 30, WHITE);
+            centered(context, textRenderer, enabled ? tr("ENABLED", "ВКЛЮЧЕНО") : tr("DISABLED", "ВЫКЛЮЧЕНО"), stateX + 48, panelY + 30, WHITE);
 
             context.fill(left, panelY + 70, right, panelY + 71, 0x665B6265);
-            context.drawTextWithShadow(textRenderer, "GENERAL SETTINGS", left, panelY + 82, AMBER);
-            context.drawTextWithShadow(textRenderer, "Three controls. Independent layouts.", right - 190, panelY + 82, MUTED);
+            context.drawTextWithShadow(textRenderer, tr("GENERAL SETTINGS", "ОСНОВНЫЕ НАСТРОЙКИ"), left, panelY + 82, AMBER);
+            context.drawTextWithShadow(textRenderer, tr("Four settings. Independent layouts.", "Четыре настройки. Независимые раскладки."), right - 210, panelY + 82, MUTED);
 
             int rowY = panelY + 105;
             int rowW = panelW - 48;
@@ -140,24 +148,34 @@ public final class KeySwitchModMenu implements ModMenuApi {
             card(context, left, rowY, rowW, 47, toggleHover, enabled ? CYAN : 0xFF737D80);
             context.fill(left + 13, rowY + 10, left + 40, rowY + 37, 0xFF3B4649);
             centered(context, textRenderer, "II", left + 26, rowY + 17, WHITE);
-            context.drawTextWithShadow(textRenderer, "Automatic switching", left + 51, rowY + 9, WHITE);
-            context.drawTextWithShadow(textRenderer, "Pause or resume layout changes", left + 51, rowY + 26, MUTED);
+            context.drawTextWithShadow(textRenderer, tr("Enable / Disable", "Включение мода"), left + 51, rowY + 9, WHITE);
+            context.drawTextWithShadow(textRenderer, tr("Turn KeySwitch on or off", "Включить или отключить KeySwitch"), left + 51, rowY + 26, MUTED);
             int pillX = right - 72;
             context.fill(pillX, rowY + 12, pillX + 61, rowY + 35, enabled ? 0xFF36594D : 0xFF454C50);
-            centered(context, textRenderer, enabled ? "ON" : "OFF", pillX + 30, rowY + 19, WHITE);
+            centered(context, textRenderer, enabled ? tr("ON", "ВКЛ") : tr("OFF", "ВЫКЛ"), pillX + 30, rowY + 19, WHITE);
+
+            int uiY = rowY + 54;
+            boolean uiHover = inside(mouseX, mouseY, left, uiY, rowW, 40);
+            card(context, left, uiY, rowW, 40, uiHover, PURPLE);
+            context.fill(left + 12, uiY + 7, left + 39, uiY + 33, 0xFF493B46);
+            centered(context, textRenderer, "文", left + 25, uiY + 14, WHITE);
+            context.drawTextWithShadow(textRenderer, tr("MOD LANGUAGE", "ЯЗЫК МОДА"), left + 51, uiY + 6, PURPLE);
+            context.drawTextWithShadow(textRenderer, tr("Language used in this menu", "Язык интерфейса KeySwitch"), left + 51, uiY + 22, MUTED);
+            String uiName = "ru".equals(KeySwitchConfig.getUiLanguage()) ? "Русский" : "English";
+            centered(context, textRenderer, uiName + "  v", right - 68, uiY + 14, WHITE);
 
             int gap = 12;
             int tileW = (rowW - gap) / 2;
-            int tileY = rowY + 59;
+            int tileY = rowY + 108;
             int tileH = 86;
             boolean commandHover = inside(mouseX, mouseY, left, tileY, tileW, tileH);
             card(context, left, tileY, tileW, tileH, commandHover, BLUE);
             context.fill(left + 12, tileY + 12, left + 46, tileY + 46, 0xFF35434A);
             context.fill(left + 12, tileY + 12, left + 46, tileY + 14, BLUE);
             centered(context, textRenderer, "/", left + 29, tileY + 21, WHITE);
-            context.drawTextWithShadow(textRenderer, "SLASH KEY", left + 58, tileY + 15, BLUE);
+            context.drawTextWithShadow(textRenderer, tr("LANGUAGE FOR /", "РАСКЛАДКА ДЛЯ /"), left + 58, tileY + 15, BLUE);
             context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getCommandLanguage()), left + 58, tileY + 34, WHITE);
-            context.drawTextWithShadow(textRenderer, "CHANGE LANGUAGE  >", left + 13, tileY + 65, MUTED);
+            context.drawTextWithShadow(textRenderer, tr("SELECT LANGUAGE  >", "ВЫБРАТЬ ЯЗЫК  >"), left + 13, tileY + 65, MUTED);
 
             int chatX = left + tileW + gap;
             boolean chatHover = inside(mouseX, mouseY, chatX, tileY, tileW, tileH);
@@ -165,12 +183,12 @@ public final class KeySwitchModMenu implements ModMenuApi {
             context.fill(chatX + 12, tileY + 12, chatX + 46, tileY + 46, 0xFF493B46);
             context.fill(chatX + 12, tileY + 12, chatX + 46, tileY + 14, PURPLE);
             centered(context, textRenderer, "T", chatX + 29, tileY + 21, WHITE);
-            context.drawTextWithShadow(textRenderer, "T KEY", chatX + 58, tileY + 15, PURPLE);
+            context.drawTextWithShadow(textRenderer, tr("LANGUAGE FOR T", "РАСКЛАДКА ДЛЯ T"), chatX + 58, tileY + 15, PURPLE);
             context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getChatLanguage()), chatX + 58, tileY + 34, WHITE);
-            context.drawTextWithShadow(textRenderer, "CHANGE LANGUAGE  >", chatX + 13, tileY + 65, MUTED);
+            context.drawTextWithShadow(textRenderer, tr("SELECT LANGUAGE  >", "ВЫБРАТЬ ЯЗЫК  >"), chatX + 13, tileY + 65, MUTED);
 
             context.fill(left, panelY + panelH - 34, right, panelY + panelH - 33, 0x665B6265);
-            centered(context, textRenderer, "SELECT A KEY CARD TO CONFIGURE ITS LAYOUT",
+            centered(context, textRenderer, tr("SELECT A KEY CARD TO CONFIGURE ITS LAYOUT", "ВЫБЕРИТЕ КАРТОЧКУ КЛАВИШИ ДЛЯ НАСТРОЙКИ"),
                     width / 2, panelY + panelH - 22, MUTED);
             super.render(context, mouseX, mouseY, delta);
         }
@@ -184,9 +202,13 @@ public final class KeySwitchModMenu implements ModMenuApi {
                 int rowW = panelW - 48;
                 int rowY = panelY + 105;
                 int tileW = (rowW - 12) / 2;
-                int tileY = rowY + 59;
+                int tileY = rowY + 108;
                 if (inside(mouseX, mouseY, left, rowY, rowW, 47)) {
                     KeySwitchConfig.setEnabled(!KeySwitchConfig.isEnabled());
+                    return true;
+                }
+                if (inside(mouseX, mouseY, left, rowY + 54, rowW, 40)) {
+                    KeySwitchConfig.setUiLanguage("ru".equals(KeySwitchConfig.getUiLanguage()) ? "en" : "ru");
                     return true;
                 }
                 if (inside(mouseX, mouseY, left, tileY, tileW, 86)) {
@@ -218,7 +240,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
         private int panelX, panelY, panelW, panelH;
 
         LanguagePickerScreen(Screen parent, boolean command) {
-            super(txt("Select language"));
+            super(txt(tr("Select language", "Выбор языка")));
             this.parent = parent;
             this.command = command;
         }
@@ -230,8 +252,8 @@ public final class KeySwitchModMenu implements ModMenuApi {
             panelX = (width - panelW) / 2;
             panelY = (height - panelH) / 2;
             search = addDrawableChild(new TextFieldWidget(textRenderer, panelX + 22, panelY + 76,
-                    panelW - 44, 26, txt("Search")));
-            search.setPlaceholder(txt("Search by language name..."));
+                    panelW - 44, 26, txt(tr("Search", "Поиск"))));
+            search.setPlaceholder(txt(tr("Search by language name...", "Поиск по названию языка...")));
             search.setChangedListener(value -> {
                 offset = 0;
                 filter();
@@ -260,11 +282,11 @@ public final class KeySwitchModMenu implements ModMenuApi {
             background(context, width, height);
             panel(context, panelX, panelY, panelW, panelH);
             context.fill(panelX + 22, panelY + 17, panelX + 25, panelY + 48, command ? BLUE : PURPLE);
-            centered(context, textRenderer, command ? "COMMAND LANGUAGE" : "CHAT LANGUAGE",
+            centered(context, textRenderer, command ? tr("LANGUAGE FOR /", "РАСКЛАДКА ДЛЯ /") : tr("LANGUAGE FOR T", "РАСКЛАДКА ДЛЯ T"),
                     width / 2, panelY + 19, WHITE);
-            centered(context, textRenderer, "Choose the layout for this key",
+            centered(context, textRenderer, tr("Choose the layout for this key", "Выберите раскладку для этой клавиши"),
                     width / 2, panelY + 40, MUTED);
-            context.drawTextWithShadow(textRenderer, "SEARCH LANGUAGES", panelX + 23, panelY + 64, AMBER);
+            context.drawTextWithShadow(textRenderer, tr("SEARCH LANGUAGES", "ПОИСК ЯЗЫКОВ"), panelX + 23, panelY + 64, AMBER);
             super.render(context, mouseX, mouseY, delta);
 
             int filterX = panelX + 22;
@@ -273,9 +295,9 @@ public final class KeySwitchModMenu implements ModMenuApi {
             context.fill(filterX, filterY, filterX + 112, filterY + 22,
                     favoritesOnly || filterHover ? 0xFF484039 : 0xFF30363A);
             context.fill(filterX, filterY, filterX + 2, filterY + 22, AMBER);
-            centered(context, textRenderer, favoritesOnly ? "★ FAVORITES  ON" : "☆ FAVORITES",
+            centered(context, textRenderer, favoritesOnly ? tr("★ FAVORITES  ON", "★ ИЗБРАННОЕ  ВКЛ") : tr("☆ FAVORITES", "☆ ИЗБРАННОЕ"),
                     filterX + 58, filterY + 7, favoritesOnly ? AMBER : WHITE);
-            context.drawTextWithShadow(textRenderer, KeySwitchConfig.favoriteCount() + " saved",
+            context.drawTextWithShadow(textRenderer, KeySwitchConfig.favoriteCount() + " " + tr("saved", "сохранено"),
                     filterX + 122, filterY + 7, MUTED);
 
             int listX = panelX + 22;
@@ -305,14 +327,14 @@ public final class KeySwitchModMenu implements ModMenuApi {
 
             int footerY = panelY + panelH - 43;
             String count = filtered.isEmpty()
-                    ? (favoritesOnly ? "No favorites yet — tap ☆ on a language" : "No matching languages")
-                    : (offset + 1) + "–" + Math.min(offset + ROWS, filtered.size()) + " of " + filtered.size();
+                    ? (favoritesOnly ? tr("No favorites yet — tap ☆ on a language", "Пока нет избранного — нажмите ☆ у языка") : tr("No matching languages", "Языки не найдены"))
+                    : (offset + 1) + "–" + Math.min(offset + ROWS, filtered.size()) + " " + tr("of", "из") + " " + filtered.size();
             context.drawTextWithShadow(textRenderer, count, panelX + 23, footerY + 8, MUTED);
             int backX = panelX + panelW - 105;
             context.fill(backX, footerY, backX + 82, footerY + 27,
                     inside(mouseX, mouseY, backX, footerY, 82, 27) ? 0xFF49433A : 0xFF343A3D);
             context.fill(backX, footerY, backX + 82, footerY + 2, AMBER);
-            centered(context, textRenderer, "BACK", backX + 41, footerY + 9, WHITE);
+            centered(context, textRenderer, tr("BACK", "НАЗАД"), backX + 41, footerY + 9, WHITE);
         }
 
         @Override
