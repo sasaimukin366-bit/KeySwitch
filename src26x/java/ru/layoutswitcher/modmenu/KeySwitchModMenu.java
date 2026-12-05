@@ -2,7 +2,7 @@ package ru.layoutswitcher.modmenu;
 
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -24,6 +24,30 @@ public final class KeySwitchModMenu implements ModMenuApi {
         return MainScreen::new;
     }
 
+    // Minecraft moved screen management from Minecraft to Gui in 26.2.
+    // Reflection keeps one source compatible with both 26.1.x and 26.2+.
+    private static void setMinecraftScreen(net.minecraft.client.Minecraft minecraft, Screen screen) {
+        try {
+            java.lang.reflect.Field guiField;
+            try {
+                guiField = minecraft.getClass().getField("gui");
+            } catch (NoSuchFieldException ignored) {
+                guiField = minecraft.getClass().getDeclaredField("gui");
+                guiField.setAccessible(true);
+            }
+            Object gui = guiField.get(minecraft);
+            gui.getClass().getMethod("setScreen", Screen.class).invoke(gui, screen);
+            return;
+        } catch (ReflectiveOperationException ignored) {
+            // Minecraft 26.1.x exposes setScreen directly on Minecraft.
+        }
+        try {
+            minecraft.getClass().getMethod("setScreen", Screen.class).invoke(minecraft, screen);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Could not change Minecraft screen", exception);
+        }
+    }
+
     private static final class MainScreen extends Screen {
         private final Screen parent;
 
@@ -41,13 +65,13 @@ public final class KeySwitchModMenu implements ModMenuApi {
                 KeySwitchConfig.setEnabled(!KeySwitchConfig.isEnabled());
                 b.setMessage(enabledText());
             }).bounds(x, y, w, 20).build());
-            addRenderableWidget(Button.builder(layoutText(false), b -> minecraft.setScreen(new Picker(this, false)))
+            addRenderableWidget(Button.builder(layoutText(false), b -> setMinecraftScreen(minecraft, new Picker(this, false)))
                     .bounds(x, y + 25, w, 20).build());
-            addRenderableWidget(Button.builder(layoutText(true), b -> minecraft.setScreen(new Picker(this, true)))
+            addRenderableWidget(Button.builder(layoutText(true), b -> setMinecraftScreen(minecraft, new Picker(this, true)))
                     .bounds(x, y + 50, w, 20).build());
             addRenderableWidget(Button.builder(uiText(), b -> {
                 KeySwitchConfig.setUiLanguage("ru".equals(KeySwitchConfig.getUiLanguage()) ? "en" : "ru");
-                minecraft.setScreen(new MainScreen(parent));
+                setMinecraftScreen(minecraft, new MainScreen(parent));
             }).bounds(x, y + 75, w, 20).build());
             addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
                     .bounds(x, y + 105, w, 20).build());
@@ -72,15 +96,14 @@ public final class KeySwitchModMenu implements ModMenuApi {
         }
 
         @Override
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-            renderBackground(graphics, mouseX, mouseY, delta);
-            super.render(graphics, mouseX, mouseY, delta);
-            graphics.drawCenteredString(font, title, width / 2, Math.max(10, height / 2 - 96), 0xFFFFFF);
+        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+            super.extractRenderState(graphics, mouseX, mouseY, delta);
+            graphics.centeredText(font, title, width / 2, Math.max(10, height / 2 - 96), 0xFFFFFFFF);
         }
 
         @Override
         public void onClose() {
-            if (minecraft != null) minecraft.setScreen(parent);
+            if (minecraft != null) setMinecraftScreen(minecraft, parent);
         }
     }
 
@@ -165,15 +188,14 @@ public final class KeySwitchModMenu implements ModMenuApi {
         }
 
         @Override
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-            renderBackground(graphics, mouseX, mouseY, delta);
-            super.render(graphics, mouseX, mouseY, delta);
-            graphics.drawCenteredString(font, tr(command ? "Layout for /" : "Layout for T",
+        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+            super.extractRenderState(graphics, mouseX, mouseY, delta);
+            graphics.centeredText(font, tr(command ? "Layout for /" : "Layout for T",
                     command ? "Раскладка для /" : "Раскладка для T"),
-                    width / 2, Math.max(8, search.getY() - 17), 0xFFFFFF);
+                    width / 2, Math.max(8, search.getY() - 17), 0xFFFFFFFF);
             if (filtered.isEmpty()) {
-                graphics.drawCenteredString(font, tr("No Windows layouts found", "Раскладки Windows не найдены"),
-                        width / 2, search.getY() + 80, 0xAAAAAA);
+                graphics.centeredText(font, tr("No Windows layouts found", "Раскладки Windows не найдены"),
+                        width / 2, search.getY() + 80, 0xFFAAAAAA);
             }
         }
 
