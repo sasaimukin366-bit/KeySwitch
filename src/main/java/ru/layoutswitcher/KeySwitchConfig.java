@@ -16,6 +16,7 @@ public final class KeySwitchConfig {
     private static volatile boolean enabled = true;
     private static volatile String chatLanguage = "ru";
     private static volatile String commandLanguage = "us";
+    private static volatile String uiLanguage = "en";
     private static final Set<String> favoriteLanguages = new LinkedHashSet<>();
 
     static { load(); }
@@ -25,6 +26,10 @@ public final class KeySwitchConfig {
     public static void setEnabled(boolean value) { enabled = value; save(); }
     public static String getChatLanguage() { return chatLanguage; }
     public static String getCommandLanguage() { return commandLanguage; }
+    public static String getUiLanguage() { return uiLanguage; }
+    public static void setUiLanguage(String value) {
+        if ("en".equals(value) || "ru".equals(value)) { uiLanguage = value; save(); }
+    }
     public static synchronized boolean isFavorite(String id) { return favoriteLanguages.contains(id); }
     public static synchronized void toggleFavorite(String id) {
         if (LayoutDictionary.get(id) == null) return;
@@ -47,6 +52,8 @@ public final class KeySwitchConfig {
             enabled = Boolean.parseBoolean(properties.getProperty("enabled", "true"));
             String chat = properties.getProperty("chatLanguage", "ru");
             String command = properties.getProperty("commandLanguage", "us");
+            String ui = properties.getProperty("uiLanguage", "en");
+            if ("en".equals(ui) || "ru".equals(ui)) uiLanguage = ui;
             // Migrate the former English ID to the XKB catalogue ID.
             if ("en".equals(command)) command = "us";
             if (LayoutDictionary.get(chat) != null) chatLanguage = chat;
@@ -63,6 +70,7 @@ public final class KeySwitchConfig {
         properties.setProperty("enabled", Boolean.toString(enabled));
         properties.setProperty("chatLanguage", chatLanguage);
         properties.setProperty("commandLanguage", commandLanguage);
+        properties.setProperty("uiLanguage", uiLanguage);
         synchronized (KeySwitchConfig.class) {
             properties.setProperty("favoriteLanguages", String.join(",", favoriteLanguages));
         }
