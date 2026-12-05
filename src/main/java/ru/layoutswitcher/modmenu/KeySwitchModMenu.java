@@ -54,17 +54,20 @@ public final class KeySwitchModMenu implements ModMenuApi {
         context.fillGradient(0, 0, width, height, BG_TOP, BG_BOTTOM);
         context.fill(0, 0, width, 2, 0xFF343B3E);
         // Small, quiet corner marks give the screen a finished frame without flooding it with color.
-        context.fill(18, 18, 42, 19, 0x665B7485);
-        context.fill(18, 18, 19, 42, 0x665B7485);
-        context.fill(width - 42, height - 19, width - 18, height - 18, 0x665B7485);
-        context.fill(width - 19, height - 42, width - 18, height - 18, 0x665B7485);
+        context.fill(18, 18, 42, 19, 0x88D4A878);
+        context.fill(18, 18, 19, 42, 0x8883B9A8);
+        context.fill(width - 42, height - 19, width - 18, height - 18, 0x88C09AB5);
+        context.fill(width - 19, height - 42, width - 18, height - 18, 0x8879A9D2);
     }
 
     private static void panel(DrawContext context, int x, int y, int width, int height) {
         context.fill(x - 5, y + 6, x + width + 5, y + height + 6, 0x55000000);
         context.fill(x - 1, y - 1, x + width + 1, y + height + 1, BORDER);
         context.fill(x, y, x + width, y + height, PANEL);
-        context.fill(x + 1, y + 1, x + width - 1, y + 3, BLUE);
+        int innerWidth = width - 2;
+        context.fill(x + 1, y + 1, x + 1 + innerWidth / 3, y + 3, AMBER);
+        context.fill(x + 1 + innerWidth / 3, y + 1, x + 1 + innerWidth * 2 / 3, y + 3, CYAN);
+        context.fill(x + 1 + innerWidth * 2 / 3, y + 1, x + width - 1, y + 3, PURPLE);
         context.fill(x + 20, y + 59, x + width - 20, y + 60, 0x665B6265);
     }
 
@@ -112,7 +115,10 @@ public final class KeySwitchModMenu implements ModMenuApi {
             boolean enabled = KeySwitchConfig.isEnabled();
 
             context.fill(left, panelY + 17, left + 36, panelY + 53, 0xFF303A40);
-            context.fill(left + 5, panelY + 22, left + 31, panelY + 48, 0xFF485B67);
+            context.fill(left + 5, panelY + 22, left + 31, panelY + 48, 0xFF48504D);
+            context.fill(left + 5, panelY + 22, left + 13, panelY + 26, AMBER);
+            context.fill(left + 14, panelY + 22, left + 22, panelY + 26, CYAN);
+            context.fill(left + 23, panelY + 22, left + 31, panelY + 26, PURPLE);
             centered(context, textRenderer, "K", left + 18, panelY + 29, WHITE);
             context.drawTextWithShadow(textRenderer, "KEYSWITCH", left + 49, panelY + 20, WHITE);
             context.drawTextWithShadow(textRenderer, "INPUT LAYOUT MANAGER", left + 49, panelY + 36, MUTED);
@@ -198,12 +204,13 @@ public final class KeySwitchModMenu implements ModMenuApi {
     }
 
     private static final class LanguagePickerScreen extends Screen {
-        private static final int ROWS = 7;
+        private static final int ROWS = 6;
         private final Screen parent;
         private final boolean command;
         private final List<LayoutDictionary.Layout> filtered = new ArrayList<>();
         private TextFieldWidget search;
         private int offset;
+        private boolean favoritesOnly;
         private int panelX, panelY, panelW, panelH;
 
         LanguagePickerScreen(Screen parent, boolean command) {
@@ -232,12 +239,15 @@ public final class KeySwitchModMenu implements ModMenuApi {
             filtered.clear();
             String query = search == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
             for (LayoutDictionary.Layout layout : LayoutDictionary.all()) {
-                if (query.isEmpty()
+                boolean matchesQuery = query.isEmpty()
                         || layout.name().toLowerCase(Locale.ROOT).contains(query)
-                        || layout.id().toLowerCase(Locale.ROOT).contains(query)) {
+                        || layout.id().toLowerCase(Locale.ROOT).contains(query);
+                if (matchesQuery && (!favoritesOnly || KeySwitchConfig.isFavorite(layout.id()))) {
                     filtered.add(layout);
                 }
             }
+            filtered.sort((a, b) -> Boolean.compare(
+                    KeySwitchConfig.isFavorite(b.id()), KeySwitchConfig.isFavorite(a.id())));
             offset = Math.min(offset, Math.max(0, filtered.size() - ROWS));
         }
 
@@ -253,8 +263,19 @@ public final class KeySwitchModMenu implements ModMenuApi {
             context.drawTextWithShadow(textRenderer, "SEARCH LANGUAGES", panelX + 23, panelY + 64, AMBER);
             super.render(context, mouseX, mouseY, delta);
 
+            int filterX = panelX + 22;
+            int filterY = panelY + 108;
+            boolean filterHover = inside(mouseX, mouseY, filterX, filterY, 112, 22);
+            context.fill(filterX, filterY, filterX + 112, filterY + 22,
+                    favoritesOnly || filterHover ? 0xFF484039 : 0xFF30363A);
+            context.fill(filterX, filterY, filterX + 2, filterY + 22, AMBER);
+            centered(context, textRenderer, favoritesOnly ? "★ FAVORITES  ON" : "☆ FAVORITES",
+                    filterX + 58, filterY + 7, favoritesOnly ? AMBER : WHITE);
+            context.drawTextWithShadow(textRenderer, KeySwitchConfig.favoriteCount() + " saved",
+                    filterX + 122, filterY + 7, MUTED);
+
             int listX = panelX + 22;
-            int listY = panelY + 112;
+            int listY = panelY + 139;
             int rowW = panelW - 44;
             String selected = command ? KeySwitchConfig.getCommandLanguage() : KeySwitchConfig.getChatLanguage();
             for (int i = 0; i < ROWS; i++) {
@@ -264,21 +285,29 @@ public final class KeySwitchModMenu implements ModMenuApi {
                 int y = listY + i * 36;
                 boolean hovered = inside(mouseX, mouseY, listX, y, rowW, 31);
                 boolean active = layout.id().equals(selected);
-                card(context, listX, y, rowW, 31, hovered || active, active ? AMBER : BLUE);
-                context.drawTextWithShadow(textRenderer, layout.name(), listX + 13, y + 10, WHITE);
+                boolean favorite = KeySwitchConfig.isFavorite(layout.id());
+                card(context, listX, y, rowW, 31, hovered || active, active ? AMBER : (favorite ? CYAN : BORDER));
+                if (active) {
+                    context.fill(listX + 4, y + 4, listX + rowW - 4, y + 27, 0x334F4938);
+                    context.fill(listX + 3, y + 4, listX + 5, y + 27, AMBER);
+                }
+                context.drawTextWithShadow(textRenderer, layout.name(), listX + 13, y + 10, active ? 0xFFFFE5B8 : WHITE);
                 context.drawTextWithShadow(textRenderer, layout.id().toUpperCase(Locale.ROOT),
-                        listX + rowW - 66, y + 10, MUTED);
-                if (active) context.drawTextWithShadow(textRenderer, "✓", listX + rowW - 20, y + 9, AMBER);
+                        listX + rowW - 104, y + 10, MUTED);
+                centered(context, textRenderer, favorite ? "★" : "☆",
+                        listX + rowW - 37, y + 9, favorite ? AMBER : MUTED);
+                if (active) context.drawTextWithShadow(textRenderer, "✓", listX + rowW - 17, y + 9, CYAN);
             }
 
             int footerY = panelY + panelH - 43;
-            String count = filtered.isEmpty() ? "No matching languages"
+            String count = filtered.isEmpty()
+                    ? (favoritesOnly ? "No favorites yet — tap ☆ on a language" : "No matching languages")
                     : (offset + 1) + "–" + Math.min(offset + ROWS, filtered.size()) + " of " + filtered.size();
             context.drawTextWithShadow(textRenderer, count, panelX + 23, footerY + 8, MUTED);
             int backX = panelX + panelW - 105;
             context.fill(backX, footerY, backX + 82, footerY + 27,
-                    inside(mouseX, mouseY, backX, footerY, 82, 27) ? 0xFF347DAA : 0xFF285C83);
-            context.fill(backX, footerY, backX + 82, footerY + 2, CYAN);
+                    inside(mouseX, mouseY, backX, footerY, 82, 27) ? 0xFF49433A : 0xFF343A3D);
+            context.fill(backX, footerY, backX + 82, footerY + 2, AMBER);
             centered(context, textRenderer, "BACK", backX + 41, footerY + 9, WHITE);
         }
 
@@ -288,13 +317,26 @@ public final class KeySwitchModMenu implements ModMenuApi {
             double mouseY = click.y();
             if (click.button() == 0) {
                 int listX = panelX + 22;
-                int listY = panelY + 112;
+                int filterX = panelX + 22;
+                int filterY = panelY + 108;
+                if (inside(mouseX, mouseY, filterX, filterY, 112, 22)) {
+                    favoritesOnly = !favoritesOnly;
+                    offset = 0;
+                    filter();
+                    return true;
+                }
+                int listY = panelY + 139;
                 int rowW = panelW - 44;
                 for (int i = 0; i < ROWS; i++) {
                     int index = offset + i;
                     if (index >= filtered.size()) break;
                     int y = listY + i * 36;
-                    if (inside(mouseX, mouseY, listX, y, rowW, 31)) {
+                    if (inside(mouseX, mouseY, listX + rowW - 51, y, 22, 31)) {
+                        KeySwitchConfig.toggleFavorite(filtered.get(index).id());
+                        filter();
+                        return true;
+                    }
+                    if (inside(mouseX, mouseY, listX, y, rowW - 52, 31)) {
                         String id = filtered.get(index).id();
                         if (command) KeySwitchConfig.setCommandLanguage(id);
                         else KeySwitchConfig.setChatLanguage(id);
