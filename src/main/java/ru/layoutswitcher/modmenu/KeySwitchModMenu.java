@@ -37,6 +37,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
     private static final int BORDER = 0xFF454D51;
     private static final int AMBER = 0xFFD4A878;
     private static final Identifier PANEL_TEXTURE = Identifier.of("keyswitch", "textures/gui/panel_tile.png");
+    private static final Identifier CORNER_TEXTURE = Identifier.of("keyswitch", "textures/gui/corner_accent.png");
     private static String tr(String en, String ru) { return "ru".equals(KeySwitchConfig.getUiLanguage()) ? ru : en; }
 
     private static Text txt(String value) {
@@ -126,6 +127,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             context.fill(left + 16, panelY + 19, left + 28, panelY + 22, CYAN);
             context.fill(left + 28, panelY + 19, left + 40, panelY + 22, PURPLE);
             context.fill(left + 4, panelY + 22, left + 7, panelY + 55, BLUE);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, CORNER_TEXTURE, left + 4, panelY + 19, 0, 0, 36, 36, 64, 64);
             centered(context, textRenderer, "K", left + 23, panelY + 29, WHITE);
             context.drawTextWithShadow(textRenderer, "KeySwitch", left + 57, panelY + 18, WHITE);
             context.drawTextWithShadow(textRenderer, tr("LAYOUT SWITCHER", "ПЕРЕКЛЮЧЕНИЕ РАСКЛАДКИ"), left + 58, panelY + 39, MUTED);
