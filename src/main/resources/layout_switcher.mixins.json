@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "ru.layoutswitcher.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ChatScreenMixin",
+    "TextFieldWidgetMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "keyswitch",
+  "version": "${version}",
+  "name": "KeySwitch",
+  "description": "Converts chat input using built-in keyboard layout maps; does not change the operating-system keyboard layout.",
+  "environment": "client",
+  "entrypoints": {
+    "modmenu": [
+      "ru.layoutswitcher.modmenu.KeySwitchModMenu"
+    ]
+  },
+  "mixins": [
+    "layout_switcher.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.11",
+    "java": ">=21"
+  },
+  "authors": [
+    "snik42",
+    "MrLeonidik"
+  ],
+  "icon": "assets/layout_switcher/icon.png"
+}
