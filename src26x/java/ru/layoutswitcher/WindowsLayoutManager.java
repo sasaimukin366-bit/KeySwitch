@@ -70,49 +70,59 @@ public final class WindowsLayoutManager {
     }
 
     /**
-     * Requests the selected Windows input layout directly. No synthetic keyboard
-     * shortcuts are sent, so the user's Windows hotkey configuration is irrelevant.
+     * Requests the target layout and verifies the foreground thread's actual layout.
+     * Some Windows/app combinations advance only one layout per request, so repeat
+     * the request until the requested KLID is active instead of assuming one request
+     * selected it. Work runs off the client thread.
      */
     public static void switchTo(String targetId) {
         if (!isWindows() || targetId == null || targetId.isBlank()) return;
         String normalizedId = targetId.trim().toUpperCase();
         CompletableFuture.runAsync(() -> {
             try {
-                Pointer window = User32.INSTANCE.GetForegroundWindow();
-                if (window == null) {
-                    System.err.println("[KeySwitch] No foreground window; cannot change input layout.");
-                    return;
-                }
-
-                int threadId = User32.INSTANCE.GetWindowThreadProcessId(window, new IntByReference());
-                if (threadId == 0) {
-                    System.err.println("[KeySwitch] Could not identify the foreground window thread.");
-                    return;
-                }
-
-                if (normalizedId.equalsIgnoreCase(currentLayoutId(threadId))) return;
-
-                // Load the installed layout to obtain its HKL, then ask the foreground
-                // window to activate it using the documented Windows input-language message.
                 Pointer hkl = User32.INSTANCE.LoadKeyboardLayoutW(normalizedId, 0);
                 if (hkl == null || Pointer.nativeValue(hkl) == 0) {
                     System.err.println("[KeySwitch] Windows could not load keyboard layout: " + normalizedId);
                     return;
                 }
 
-                boolean posted = User32.INSTANCE.PostMessageW(
-                        window, WM_INPUTLANGCHANGEREQUEST, null, hkl);
-                if (!posted) {
-                    System.err.println("[KeySwitch] Windows rejected the input-layout change request: " + normalizedId);
-                    return;
+                int attempts = Math.max(4, Math.min(32, layouts.size() + 2));
+                for (int attempt = 1; attempt <= attempts; attempt++) {
+                    Pointer window = User32.INSTANCE.GetForegroundWindow();
+                    if (window == null) {
+                        System.err.println("[KeySwitch] No foreground window; cannot change input layout.");
+                        return;
+                    }
+
+                    int threadId = User32.INSTANCE.GetWindowThreadProcessId(window, new IntByReference());
+                    if (threadId == 0) {
+                        System.err.println("[KeySwitch] Could not identify the foreground window thread.");
+                        return;
+                    }
+
+                    if (normalizedId.equalsIgnoreCase(currentLayoutId(threadId))) return;
+
+                    boolean posted = User32.INSTANCE.PostMessageW(
+                            window, WM_INPUTLANGCHANGEREQUEST, null, hkl);
+                    if (!posted) {
+                        System.err.println("[KeySwitch] Windows rejected the input-layout change request: " + normalizedId);
+                        return;
+                    }
+
+                    // Give Windows and the target application's window procedure time
+                    // to process the request, then verify instead of trusting PostMessage.
+                    for (int poll = 0; poll < 6; poll++) {
+                        Thread.sleep(100);
+                        if (normalizedId.equalsIgnoreCase(currentLayoutId(threadId))) return;
+                    }
                 }
 
-                Thread.sleep(250);
-                String actualId = currentLayoutId(threadId);
-                if (!normalizedId.equalsIgnoreCase(actualId)) {
-                    System.err.println("[KeySwitch] Input layout change was not accepted. Requested "
-                            + normalizedId + ", current layout is " + actualId);
-                }
+                Pointer window = User32.INSTANCE.GetForegroundWindow();
+                int threadId = window == null ? 0
+                        : User32.INSTANCE.GetWindowThreadProcessId(window, new IntByReference());
+                String actualId = threadId == 0 ? "unknown" : currentLayoutId(threadId);
+                System.err.println("[KeySwitch] Could not activate requested layout after " + attempts
+                        + " attempts. Requested " + normalizedId + ", current layout is " + actualId);
             } catch (Exception exception) {
                 System.err.println("[KeySwitch] Direct layout switch failed: " + exception.getMessage());
             }
