@@ -3,6 +3,7 @@ package ru.layoutswitcher.modmenu;
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
@@ -143,8 +144,10 @@ public final class KeySwitchModMenu implements ModMenuApi {
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (button == 0) {
+        public boolean mouseClicked(Click click, boolean doubled) {
+            double mouseX = click.x();
+            double mouseY = click.y();
+            if (click.button() == 0) {
                 int left = panelX + 24;
                 int rowW = panelW - 48;
                 int rowY = panelY + 94;
@@ -161,7 +164,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
                     return true;
                 }
             }
-            return super.mouseClicked(mouseX, mouseY, button);
+            return super.mouseClicked(click, doubled);
         }
 
         @Override
