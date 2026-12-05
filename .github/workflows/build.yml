@@ -1,7 +1,7 @@
 name: Build KeySwitch
 on:
   push:
-    branches: [main, redesign-real-language-picker]
+    branches: [main, redesign-real-language-picker, polished-menu-language-audit]
   workflow_dispatch:
 jobs:
   build:
