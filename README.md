@@ -6,7 +6,6 @@ Client-side Fabric mod for Windows. It switches the active Windows keyboard layo
 
 - **Layout for T** — the Windows keyboard layout selected for normal chat.
 - **Layout for /** — the Windows keyboard layout selected for command chat.
-- **Switch shortcut** — defaults to **Shift + Alt** (Shift is pressed first); the setting cycles through supported shortcut combinations.
 - **Mod language** — English or Russian.
 - **Refresh Windows layouts** — re-reads the layouts configured in the current Windows user profile. Use this after adding or removing a keyboard layout in Windows.
 
@@ -14,7 +13,7 @@ The layout picker searches the installed layout names and Windows layout IDs. Se
 
 ## Windows implementation
 
-KeySwitch reads the ordered keyboard layout entries from the current user's Windows keyboard-layout registry settings. It checks the active layout of the foreground window using the Windows User32 API and sends the selected shortcut until the requested layout is active.
+KeySwitch loads the selected installed keyboard layout through the Windows User32 API and posts a `WM_INPUTLANGCHANGEREQUEST` message to the foreground Minecraft window. It does not simulate key presses and does not depend on the keyboard-switching shortcut configured in Windows.
 
 The mod requires Windows. On other operating systems the Windows layout list is unavailable and automatic switching is disabled.
 
