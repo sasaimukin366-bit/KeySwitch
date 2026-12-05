@@ -6,8 +6,6 @@ import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.win32.StdCallLibrary;
 import com.sun.jna.win32.W32APIOptions;
 
-import java.awt.Robot;
-import java.awt.event.KeyEvent;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +15,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 public final class WindowsLayoutManager {
+    private static final int WM_INPUTLANGCHANGEREQUEST = 0x0050;
+
     public record Layout(String id, String name) {
         @Override public String toString() { return name + " (" + id + ")"; }
     }
@@ -26,6 +26,8 @@ public final class WindowsLayoutManager {
         Pointer GetForegroundWindow();
         int GetWindowThreadProcessId(Pointer window, IntByReference processId);
         Pointer GetKeyboardLayout(int threadId);
+        Pointer LoadKeyboardLayoutW(String layoutId, int flags);
+        boolean PostMessageW(Pointer window, int message, Pointer wParam, Pointer lParam);
     }
 
     private static volatile List<Layout> layouts = List.of();
@@ -61,44 +63,59 @@ public final class WindowsLayoutManager {
         return layouts;
     }
 
-    public static void switchTo(String targetId, String shortcut) {
+    /**
+     * Requests the selected Windows input layout directly. No synthetic keyboard
+     * shortcuts are sent, so the user's Windows hotkey configuration is irrelevant.
+     */
+    public static void switchTo(String targetId) {
         if (!isWindows() || targetId == null || targetId.isBlank()) return;
+        String normalizedId = targetId.trim().toUpperCase();
         CompletableFuture.runAsync(() -> {
             try {
-                Robot robot = new Robot();
-                robot.setAutoDelay(35);
-                int max = Math.max(1, layouts.size());
-                for (int i = 0; i < max; i++) {
-                    if (targetId.equalsIgnoreCase(currentLayoutId())) return;
-                    pressShortcut(robot, shortcut);
-                    Thread.sleep(180);
+                Pointer window = User32.INSTANCE.GetForegroundWindow();
+                if (window == null) {
+                    System.err.println("[KeySwitch] No foreground window; cannot change input layout.");
+                    return;
                 }
-                if (!targetId.equalsIgnoreCase(currentLayoutId())) {
-                    System.err.println("[KeySwitch] Target layout was not reached: " + targetId);
+
+                int threadId = User32.INSTANCE.GetWindowThreadProcessId(window, new IntByReference());
+                if (threadId == 0) {
+                    System.err.println("[KeySwitch] Could not identify the foreground window thread.");
+                    return;
+                }
+
+                if (normalizedId.equalsIgnoreCase(currentLayoutId(threadId))) return;
+
+                // Load the installed layout to obtain its HKL, then ask the foreground
+                // window to activate it using the documented Windows input-language message.
+                Pointer hkl = User32.INSTANCE.LoadKeyboardLayoutW(normalizedId, 0);
+                if (hkl == null || Pointer.nativeValue(hkl) == 0) {
+                    System.err.println("[KeySwitch] Windows could not load keyboard layout: " + normalizedId);
+                    return;
+                }
+
+                boolean posted = User32.INSTANCE.PostMessageW(
+                        window, WM_INPUTLANGCHANGEREQUEST, null, hkl);
+                if (!posted) {
+                    System.err.println("[KeySwitch] Windows rejected the input-layout change request: " + normalizedId);
+                    return;
+                }
+
+                Thread.sleep(250);
+                String actualId = currentLayoutId(threadId);
+                if (!normalizedId.equalsIgnoreCase(actualId)) {
+                    System.err.println("[KeySwitch] Input layout change was not accepted. Requested "
+                            + normalizedId + ", current layout is " + actualId);
                 }
             } catch (Exception exception) {
-                System.err.println("[KeySwitch] Layout switch failed: " + exception.getMessage());
+                System.err.println("[KeySwitch] Direct layout switch failed: " + exception.getMessage());
             }
         });
     }
 
-    private static void pressShortcut(Robot robot, String shortcut) {
-        int first = KeyEvent.VK_SHIFT;
-        int second = KeyEvent.VK_ALT;
-        if ("CTRL+SHIFT".equals(shortcut)) { first = KeyEvent.VK_CONTROL; second = KeyEvent.VK_SHIFT; }
-        if ("CTRL+ALT".equals(shortcut)) { first = KeyEvent.VK_CONTROL; second = KeyEvent.VK_ALT; }
-        robot.keyPress(first);
-        robot.keyPress(second);
-        robot.keyRelease(second);
-        robot.keyRelease(first);
-    }
-
-    private static String currentLayoutId() {
-        Pointer window = User32.INSTANCE.GetForegroundWindow();
-        if (window == null) return "";
-        int thread = User32.INSTANCE.GetWindowThreadProcessId(window, new IntByReference());
-        if (thread == 0) return "";
-        Pointer hkl = User32.INSTANCE.GetKeyboardLayout(thread);
+    private static String currentLayoutId(int threadId) {
+        Pointer hkl = User32.INSTANCE.GetKeyboardLayout(threadId);
+        if (hkl == null) return "";
         long value = Pointer.nativeValue(hkl) & 0xffffffffL;
         return String.format("%08X", value);
     }
