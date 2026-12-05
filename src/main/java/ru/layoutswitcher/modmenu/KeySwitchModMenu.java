@@ -21,18 +21,18 @@ public final class KeySwitchModMenu implements ModMenuApi {
         return KeySwitchMainScreen::new;
     }
 
-    private static final int BG_TOP = 0xFF171923;
-    private static final int BG_BOTTOM = 0xFF202431;
-    private static final int PANEL = 0xFF242A38;
-    private static final int PANEL_LIGHT = 0xFF303849;
-    private static final int PANEL_HOVER = 0xFF3A4559;
-    private static final int WHITE = 0xFFF4F1EA;
-    private static final int MUTED = 0xFFAAAEBB;
-    private static final int CYAN = 0xFF55C7B4;
-    private static final int BLUE = 0xFF6D8FE8;
-    private static final int PURPLE = 0xFFB18AE0;
-    private static final int BORDER = 0xFFB58B52;
-    private static final int AMBER = 0xFFE0AE63;
+    private static final int BG_TOP = 0xFF101722;
+    private static final int BG_BOTTOM = 0xFF17283A;
+    private static final int PANEL = 0xFF172536;
+    private static final int PANEL_LIGHT = 0xFF22364B;
+    private static final int PANEL_HOVER = 0xFF2C4862;
+    private static final int WHITE = 0xFFF2F7FC;
+    private static final int MUTED = 0xFFA8B9C9;
+    private static final int CYAN = 0xFF54D6D0;
+    private static final int BLUE = 0xFF58B8F4;
+    private static final int PURPLE = 0xFFAA91F2;
+    private static final int BORDER = 0xFF426C91;
+    private static final int AMBER = 0xFF86CFFF;
 
     private static Text txt(String value) {
         return Text.literal(value);
@@ -51,11 +51,11 @@ public final class KeySwitchModMenu implements ModMenuApi {
 
     private static void background(DrawContext context, int width, int height) {
         context.fillGradient(0, 0, width, height, BG_TOP, BG_BOTTOM);
-        context.fill(0, 0, width, 3, AMBER);
-        context.fill(0, height - 2, width, height, 0x553F9C91);
-        // Restrained geometric corner accents; static to avoid frame-time animation work.
-        context.fill(width - 5, 0, width, height, 0x183F9C91);
-        context.fill(0, height - 5, width, height, 0x224D5A76);
+        context.fill(0, 0, width, 3, BLUE);
+        context.fill(0, height - 2, width, height, 0x6654D6D0);
+        context.fill(width - 3, 0, width, height, 0x224B9FD0);
+        context.fill(0, height - 3, width, height, 0x224B9FD0);
+        for (int i = 0; i < 5; i++) context.fill(18 + i * 7, 18, 20 + i * 7, 20, 0x5577B9E8);
     }
 
     private static void panel(DrawContext context, int x, int y, int width, int height) {
@@ -71,7 +71,8 @@ public final class KeySwitchModMenu implements ModMenuApi {
         context.fill(x, y + 3, x + width, y + height + 3, 0x44000000);
         context.fill(x, y, x + width, y + height, hovered ? PANEL_HOVER : PANEL_LIGHT);
         context.fill(x, y, x + 4, y + height, accent);
-        context.fill(x + 4, y, x + width, y + 1, 0x447F8CA5);
+        context.fill(x + 4, y, x + width - 1, y + 1, 0x667FA6C8);
+        context.fill(x + width - 1, y + 1, x + width, y + height - 1, 0x334A789C);
     }
 
     private static boolean inside(double mx, double my, int x, int y, int width, int height) {
@@ -107,47 +108,57 @@ public final class KeySwitchModMenu implements ModMenuApi {
 
             int left = panelX + 24;
             int right = panelX + panelW - 24;
-            centered(context, textRenderer, "KEYSWITCH", width / 2, panelY + 19, WHITE);
-            centered(context, textRenderer, "INPUT LAYOUT CONTROL", width / 2, panelY + 38, AMBER);
-            context.drawTextWithShadow(textRenderer, "PERSONALIZE YOUR INPUT", left, panelY + 72, MUTED);
+            context.fill(left, panelY + 16, left + 34, panelY + 50, 0xFF28577A);
+            context.fill(left + 4, panelY + 20, left + 30, panelY + 46, 0xFF347DAA);
+            centered(context, textRenderer, "K", left + 17, panelY + 27, WHITE);
+            context.drawTextWithShadow(textRenderer, "KEYSWITCH", left + 45, panelY + 19, WHITE);
+            context.drawTextWithShadow(textRenderer, "SMART INPUT LAYOUTS", left + 45, panelY + 34, MUTED);
+            boolean enabled = KeySwitchConfig.isEnabled();
+            int stateW = 67;
+            int stateX = right - stateW;
+            context.fill(stateX, panelY + 22, right, panelY + 43, enabled ? 0xFF245C68 : 0xFF4A5261);
+            context.fill(stateX + 5, panelY + 29, stateX + 11, panelY + 35, enabled ? CYAN : MUTED);
+            centered(context, textRenderer, enabled ? "ACTIVE" : "PAUSED", stateX + 42, panelY + 29, WHITE);
+            context.fill(left, panelY + 60, right, panelY + 61, 0x665B8BAE);
+            context.drawTextWithShadow(textRenderer, "YOUR INPUT", left, panelY + 72, BLUE);
+            context.drawTextWithShadow(textRenderer, "Configure each key independently", right - 174, panelY + 72, MUTED);
 
             int rowY = panelY + 94;
             int rowW = panelW - 48;
-            boolean enabled = KeySwitchConfig.isEnabled();
             boolean toggleHover = inside(mouseX, mouseY, left, rowY, rowW, 54);
-            card(context, left, rowY, rowW, 54, toggleHover, enabled ? CYAN : 0xFF65718B);
-            context.drawTextWithShadow(textRenderer, "Switching", left + 16, rowY + 11, WHITE);
-            context.drawTextWithShadow(textRenderer, "Enable or pause automatic layout changes", left + 16, rowY + 29, MUTED);
-            int pillW = 76;
-            int pillX = right - pillW - 12;
+            card(context, left, rowY, rowW, 54, toggleHover, enabled ? CYAN : 0xFF75869A);
+            context.fill(left + 14, rowY + 12, left + 42, rowY + 40, 0xFF29485C);
+            centered(context, textRenderer, "Ⅱ", left + 28, rowY + 21, CYAN);
+            context.drawTextWithShadow(textRenderer, "Automatic switching", left + 53, rowY + 10, WHITE);
+            context.drawTextWithShadow(textRenderer, "Enable or temporarily pause layout changes", left + 53, rowY + 29, MUTED);
+            int pillW = 72;
+            int pillX = right - pillW - 10;
             int pillY = rowY + 15;
-            rounded(context, pillX, pillY, pillW, 25, 0, enabled ? 0xFF557E70 : 0xFF515A6B);
-            rounded(context, pillX + 2, pillY + 2, pillW - 4, 21, 0, enabled ? 0xFF6D9C85 : 0xFF626D80);
-            centered(context, textRenderer, enabled ? "ON" : "OFF", pillX + pillW / 2, pillY + 8, WHITE);
-            rounded(context, pillX + (enabled ? 56 : 8), pillY + 7, 13, 13, 0, enabled ? 0xFFE7D6B6 : 0xFFD4D7DE);
+            context.fill(pillX, pillY, pillX + pillW, pillY + 25, enabled ? 0xFF176D83 : 0xFF46566A);
+            context.fill(pillX + (enabled ? 51 : 5), pillY + 5, pillX + (enabled ? 66 : 20), pillY + 20, enabled ? 0xFFB7F5F0 : 0xFFCFD6DF);
+            centered(context, textRenderer, enabled ? "ON" : "OFF", pillX + 28, pillY + 8, WHITE);
 
             int commandY = rowY + 66;
             boolean commandHover = inside(mouseX, mouseY, left, commandY, rowW, 54);
             card(context, left, commandY, rowW, 54, commandHover, BLUE);
-            rounded(context, left + 13, commandY + 9, 38, 36, 0, 0xFF586FA8);
-            centered(context, textRenderer, "/", left + 30, commandY + 21, WHITE);
-            context.drawTextWithShadow(textRenderer, "COMMAND KEY", left + 58, commandY + 10, MUTED);
-            context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getCommandLanguage()),
-                    left + 58, commandY + 27, WHITE);
-            context.drawTextWithShadow(textRenderer, "›", right - 22, commandY + 17, CYAN);
+            context.fill(left + 13, commandY + 9, left + 51, commandY + 45, 0xFF285C83);
+            context.fill(left + 16, commandY + 12, left + 48, commandY + 42, 0xFF347DAA);
+            centered(context, textRenderer, "/", left + 32, commandY + 21, WHITE);
+            context.drawTextWithShadow(textRenderer, "COMMAND KEY", left + 62, commandY + 9, BLUE);
+            context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getCommandLanguage()), left + 62, commandY + 27, WHITE);
+            context.drawTextWithShadow(textRenderer, "›", right - 21, commandY + 17, CYAN);
 
             int chatY = commandY + 62;
             boolean chatHover = inside(mouseX, mouseY, left, chatY, rowW, 54);
             card(context, left, chatY, rowW, 54, chatHover, PURPLE);
-            rounded(context, left + 13, chatY + 9, 38, 36, 0, 0xFF765F9D);
-            centered(context, textRenderer, "T", left + 30, chatY + 21, WHITE);
-            context.drawTextWithShadow(textRenderer, "CHAT KEY", left + 58, chatY + 10, MUTED);
-            context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getChatLanguage()),
-                    left + 58, chatY + 27, WHITE);
-            context.drawTextWithShadow(textRenderer, "›", right - 22, chatY + 17, CYAN);
+            context.fill(left + 13, chatY + 9, left + 51, chatY + 45, 0xFF4C427C);
+            context.fill(left + 16, chatY + 12, left + 48, chatY + 42, 0xFF685AA8);
+            centered(context, textRenderer, "T", left + 32, chatY + 21, WHITE);
+            context.drawTextWithShadow(textRenderer, "CHAT KEY", left + 62, chatY + 9, PURPLE);
+            context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getChatLanguage()), left + 62, chatY + 27, WHITE);
+            context.drawTextWithShadow(textRenderer, "›", right - 21, chatY + 17, CYAN);
 
-            centered(context, textRenderer, "Two independent layouts · one simple switch", width / 2,
-                    panelY + panelH - 24, MUTED);
+            centered(context, textRenderer, "SELECT A KEY TO CHANGE ITS LANGUAGE", width / 2, panelY + panelH - 24, MUTED);
             super.render(context, mouseX, mouseY, delta);
         }
 
@@ -229,6 +240,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
         public void render(DrawContext context, int mouseX, int mouseY, float delta) {
             background(context, width, height);
             panel(context, panelX, panelY, panelW, panelH);
+            context.fill(panelX + 22, panelY + 17, panelX + 25, panelY + 48, command ? BLUE : PURPLE);
             centered(context, textRenderer, command ? "COMMAND LANGUAGE" : "CHAT LANGUAGE",
                     width / 2, panelY + 19, WHITE);
             centered(context, textRenderer, "Choose the layout for this key",
@@ -259,8 +271,9 @@ public final class KeySwitchModMenu implements ModMenuApi {
                     : (offset + 1) + "–" + Math.min(offset + ROWS, filtered.size()) + " of " + filtered.size();
             context.drawTextWithShadow(textRenderer, count, panelX + 23, footerY + 8, MUTED);
             int backX = panelX + panelW - 105;
-            rounded(context, backX, footerY, 82, 27, 14, inside(mouseX, mouseY, backX, footerY, 82, 27)
-                    ? 0xFF236F98 : 0xFF174765);
+            context.fill(backX, footerY, backX + 82, footerY + 27,
+                    inside(mouseX, mouseY, backX, footerY, 82, 27) ? 0xFF347DAA : 0xFF285C83);
+            context.fill(backX, footerY, backX + 82, footerY + 2, CYAN);
             centered(context, textRenderer, "BACK", backX + 41, footerY + 9, WHITE);
         }
 
