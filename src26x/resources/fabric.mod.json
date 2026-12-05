@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "keyswitch",
+  "version": "${version}",
+  "name": "KeySwitch",
+  "description": "Automatically switches between installed Windows keyboard layouts when opening chat or entering commands in Minecraft.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["ru.layoutswitcher.KeySwitchClient"],
+    "modmenu": ["ru.layoutswitcher.modmenu.KeySwitchModMenu"]
+  },
+  "mixins": ["layout_switcher.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "26.3",
+    "java": ">=25"
+  },
+  "authors": ["snik42", "MrLeonidik"],
+  "icon": "assets/layout_switcher/icon.png"
+}
