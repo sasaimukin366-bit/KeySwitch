@@ -257,8 +257,10 @@ public final class KeySwitchModMenu implements ModMenuApi {
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (button == 0) {
+        public boolean mouseClicked(Click click, boolean doubled) {
+            double mouseX = click.x();
+            double mouseY = click.y();
+            if (click.button() == 0) {
                 int listX = panelX + 22;
                 int listY = panelY + 112;
                 int rowW = panelW - 44;
@@ -281,7 +283,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
                     return true;
                 }
             }
-            return super.mouseClicked(mouseX, mouseY, button);
+            return super.mouseClicked(click, doubled);
         }
 
         @Override
