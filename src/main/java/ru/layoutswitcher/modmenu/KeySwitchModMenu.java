@@ -320,7 +320,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             super.render(context, mouseX, mouseY, delta);
             String key = tr(command ? "Language for /" : "Language for T");
             context.drawCenteredTextWithShadow(textRenderer, key, width / 2, Math.max(8, search.getY() - 18), 0xFFFFFF);
-
+        }
 
         @Override
         public void close() {
