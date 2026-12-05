@@ -190,17 +190,17 @@ public final class KeySwitchModMenu implements ModMenuApi {
             }
 
             @Override
-            protected void onClick(double mouseX, double mouseY) {
-                setFromMouse(mouseY);
+            public void onClick(Click click, boolean doubled) {
+                setFromMouse(click.y());
             }
 
             @Override
-            protected void onDrag(double mouseX, double mouseY, double deltaX, double deltaY) {
-                setFromMouse(mouseY);
+            protected void onDrag(Click click, double offsetX, double offsetY) {
+                setFromMouse(click.y());
             }
 
             @Override
-            protected void renderWidget(net.minecraft.client.gui.DrawContext context,
+            public void renderWidget(net.minecraft.client.gui.DrawContext context,
                                          int mouseX, int mouseY, float delta) {
                 int centerX = getX() + getWidth() / 2;
                 int trackTop = getY() + 4;
