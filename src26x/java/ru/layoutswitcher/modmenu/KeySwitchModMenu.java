@@ -201,7 +201,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
 
         @Override
         public void onClose() {
-            if (minecraft != null) minecraft.setScreen(parent);
+            if (minecraft != null) setMinecraftScreen(minecraft, parent);
         }
     }
 }
