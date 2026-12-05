@@ -17,7 +17,7 @@ sourceSets.main.resources.setSrcDirs(['src26x/resources'])
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+    compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
     include(implementation("net.java.dev.jna:jna:5.17.0"))
 }
 
