@@ -227,7 +227,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             if (search == null) return;
             filter();
             // Remove only language-row controls. Footer navigation and Back stay attached to the screen.
-            children().removeAll(rowButtons);
+            for (ButtonWidget rowButton : rowButtons) remove(rowButton);
             rowButtons.clear();
             int x = search.getX();
             int y = search.getY() + 48;
