@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.Properties;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.List;
 
 public final class KeySwitchConfig {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("keyswitch.properties");
@@ -18,6 +19,7 @@ public final class KeySwitchConfig {
     private static volatile String commandLanguage = "us";
     private static volatile String uiLanguage = "en";
     private static final Set<String> favoriteLanguages = new LinkedHashSet<>();
+    private static final Set<String> UI_LANGUAGES = Set.of("en", "ru", "es", "fr", "de", "it", "pt_br", "pl", "uk", "tr", "nl", "cs");
 
     static { load(); }
     private KeySwitchConfig() {}
@@ -28,7 +30,7 @@ public final class KeySwitchConfig {
     public static String getCommandLanguage() { return commandLanguage; }
     public static String getUiLanguage() { return uiLanguage; }
     public static void setUiLanguage(String value) {
-        if ("en".equals(value) || "ru".equals(value)) { uiLanguage = value; save(); }
+        if (UI_LANGUAGES.contains(value)) { uiLanguage = value; save(); }
     }
     public static synchronized boolean isFavorite(String id) { return favoriteLanguages.contains(id); }
     public static synchronized void toggleFavorite(String id) {
@@ -53,7 +55,7 @@ public final class KeySwitchConfig {
             String chat = properties.getProperty("chatLanguage", "ru");
             String command = properties.getProperty("commandLanguage", "us");
             String ui = properties.getProperty("uiLanguage", "en");
-            if ("en".equals(ui) || "ru".equals(ui)) uiLanguage = ui;
+            if (UI_LANGUAGES.contains(ui)) uiLanguage = ui;
             // Migrate the former English ID to the XKB catalogue ID.
             if ("en".equals(command)) command = "us";
             if (LayoutDictionary.get(chat) != null) chatLanguage = chat;
