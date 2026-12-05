@@ -158,9 +158,35 @@ public final class KeySwitchModMenu implements ModMenuApi {
         private int rows = 8;
         private TextFieldWidget search;
         private ButtonWidget favoritesButton;
-        private SliderWidget scrollSlider;
+        private LanguageScrollSlider scrollSlider;
         private int offset;
         private boolean favoritesOnly;
+
+        private final class LanguageScrollSlider extends SliderWidget {
+            LanguageScrollSlider(int x, int y, int width) {
+                super(x, y, width, 20, Text.literal("Scroll"),
+                        maxOffset() == 0 ? 0.0 : (double) offset / maxOffset());
+            }
+
+            @Override
+            protected void updateMessage() {
+                setMessage(Text.literal("Scroll: " + Math.round(value * 100) + "%"));
+            }
+
+            @Override
+            protected void applyValue() {
+                int nextOffset = (int) Math.round(value * maxOffset());
+                if (nextOffset != offset) {
+                    offset = nextOffset;
+                    rebuildRows();
+                }
+            }
+
+            void syncToOffset() {
+                value = maxOffset() == 0 ? 0.0 : (double) offset / maxOffset();
+                updateMessage();
+            }
+        }
 
         LanguagePickerScreen(Screen parent, boolean command) {
             super(Text.literal(tr("Select language")));
@@ -194,27 +220,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
 
             rebuildRows();
 
-            scrollSlider = addDrawableChild(new SliderWidget(x, height - 52, listWidth, 20,
-                    Text.literal("Scroll"), maxOffset() == 0 ? 0.0 : (double) offset / maxOffset()) {
-                @Override
-                protected void updateMessage() {
-                    setMessage(Text.literal("Scroll: " + Math.round(value * 100) + "%"));
-                }
-
-                @Override
-                protected void applyValue() {
-                    int nextOffset = (int) Math.round(value * maxOffset());
-                    if (nextOffset != offset) {
-                        offset = nextOffset;
-                        rebuildRows();
-                    }
-                }
-
-                public void syncToOffset() {
-                    value = maxOffset() == 0 ? 0.0 : (double) offset / maxOffset();
-                    updateMessage();
-                }
-            });
+            scrollSlider = addDrawableChild(new LanguageScrollSlider(x, height - 52, listWidth));
 
             addDrawableChild(ButtonWidget.builder(Text.literal(tr("Back")), button -> close())
                     .dimensions(x, height - 28, listWidth, 20).build());
@@ -248,14 +254,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             // Remove only language-row controls. Footer navigation and Back stay attached to the screen.
             for (ButtonWidget rowButton : rowButtons) remove(rowButton);
             rowButtons.clear();
-            if (scrollSlider instanceof SliderWidget) {
-                // Keep the thumb aligned when the list is filtered or scrolled with the mouse wheel.
-                try {
-                    scrollSlider.getClass().getMethod("syncToOffset").invoke(scrollSlider);
-                } catch (ReflectiveOperationException ignored) {
-                    // The slider is initialized after the first row build.
-                }
-            }
+            if (scrollSlider != null) scrollSlider.syncToOffset();
             int x = search.getX();
             int y = search.getY() + 48;
             int width = search.getWidth();
