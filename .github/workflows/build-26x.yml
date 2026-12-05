@@ -5,6 +5,25 @@ on:
   workflow_dispatch:
 jobs:
   build-26x:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - minecraft: '26.1'
+            loader: '0.19.3'
+            modmenu: '18.1.0-beta.1'
+          - minecraft: '26.1.1'
+            loader: '0.19.3'
+            modmenu: '18.1.0-beta.1'
+          - minecraft: '26.1.2'
+            loader: '0.19.3'
+            modmenu: '18.1.0-beta.1'
+          - minecraft: '26.2'
+            loader: '0.20.0'
+            modmenu: '20.0.4'
+          - minecraft: '26.3'
+            loader: '0.20.1'
+            modmenu: '21.0.2'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,8 +35,14 @@ jobs:
         with:
           gradle-version: '9.8.0'
       - name: Compile and build
-        run: gradle --no-daemon --max-workers=1 --project-dir build26x clean build
+        run: >-
+          gradle --no-daemon --max-workers=1 --project-dir build26x clean build
+          -Pminecraft_version=${{ matrix.minecraft }}
+          -Ploader_version=${{ matrix.loader }}
+          -Pmodmenu_version=${{ matrix.modmenu }}
+          -Pmod_version=${{ matrix.minecraft }}
+          -Parchives_base_name=keyswitch-${{ matrix.minecraft }}
       - uses: actions/upload-artifact@v4
         with:
-          name: keyswitch-minecraft-26.3
+          name: keyswitch-minecraft-${{ matrix.minecraft }}
           path: build26x/build/libs/*.jar
