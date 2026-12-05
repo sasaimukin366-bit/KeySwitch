@@ -42,60 +42,26 @@ public final class KeySwitchModMenu implements ModMenuApi {
         return layout == null ? id : layout.name();
     }
 
-    // 4x4 two-dimensional coverage on the curved edges. Unlike the old scanline
-    // approximation, this smooths both horizontal and vertical edge transitions.
-    private static int covered(int color, int samplesInside, int totalSamples) {
-        int alpha = (color >>> 24) & 0xFF;
-        int smoothAlpha = Math.max(0, Math.min(255,
-                Math.round(alpha * (samplesInside / (float) totalSamples))));
-        return (smoothAlpha << 24) | (color & 0x00FFFFFF);
-    }
-
-    private static boolean roundedContains(float px, float py, float width, float height, float radius) {
-        float cx = Math.max(radius, Math.min(width - radius, px));
-        float cy = Math.max(radius, Math.min(height - radius, py));
-        float dx = px - cx;
-        float dy = py - cy;
-        return dx * dx + dy * dy <= radius * radius;
-    }
-
+    // Fast scanline rounded rectangle. One fill per row keeps GUI rendering cheap;
+    // the previous per-pixel supersampling caused thousands of draw calls every frame.
     private static void rounded(DrawContext context, int x, int y, int width, int height,
                                 int radius, int color) {
         if (width <= 0 || height <= 0) return;
         int r = Math.max(1, Math.min(radius, Math.min(width, height) / 2));
-        final int samples = 4;
-        final int total = samples * samples;
+        float centerY = (height - 1) / 2.0F;
+        float cornerCenter = r - 0.5F;
+        float radiusSquared = (r - 0.5F) * (r - 0.5F);
 
         for (int row = 0; row < height; row++) {
-            int py = y + row;
-            if (row >= r && row < height - r) {
-                context.fill(x, py, x + width, py + 1, color);
-                continue;
+            float dy = Math.max(0.0F, Math.abs(row - centerY) - cornerCenter);
+            int inset = 0;
+            if (dy > 0.0F) {
+                float inside = (float) Math.sqrt(Math.max(0.0F, radiusSquared - dy * dy));
+                inset = Math.max(0, r - 1 - (int) inside);
             }
-
-            // The middle of the row is always fully covered; only the two curved
-            // corner zones need per-pixel coverage calculations.
-            if (width > r * 2) {
-                context.fill(x + r, py, x + width - r, py + 1, color);
-            }
-
-            int edgeWidth = Math.min(r, width / 2);
-            for (int side = 0; side < 2; side++) {
-                int start = side == 0 ? x : x + width - edgeWidth;
-                for (int px = start; px < start + edgeWidth; px++) {
-                    int insideCount = 0;
-                    for (int sy = 0; sy < samples; sy++) {
-                        for (int sx = 0; sx < samples; sx++) {
-                            float localX = px - x + (sx + 0.5F) / samples;
-                            float localY = row + (sy + 0.5F) / samples;
-                            if (roundedContains(localX, localY, width, height, r)) insideCount++;
-                        }
-                    }
-                    if (insideCount > 0) {
-                        context.fill(px, py, px + 1, py + 1, covered(color, insideCount, total));
-                    }
-                }
-            }
+            int left = x + inset;
+            int right = x + width - inset;
+            if (right > left) context.fill(left, y + row, right, y + row + 1, color);
         }
     }
 
