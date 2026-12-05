@@ -21,17 +21,18 @@ public final class KeySwitchModMenu implements ModMenuApi {
         return KeySwitchMainScreen::new;
     }
 
-    private static final int BG_TOP = 0xFF041B38;
-    private static final int BG_BOTTOM = 0xFF073F68;
-    private static final int PANEL = 0xF5082C4B;
-    private static final int PANEL_LIGHT = 0xFF104B70;
-    private static final int PANEL_HOVER = 0xFF176B91;
-    private static final int WHITE = 0xFFF2FAFF;
-    private static final int MUTED = 0xFFB4DDF2;
-    private static final int CYAN = 0xFF65F0FF;
-    private static final int BLUE = 0xFF42A5FF;
-    private static final int PURPLE = 0xFF36D4E8;
-    private static final int BORDER = 0xFF269CCB;
+    private static final int BG_TOP = 0xFF171923;
+    private static final int BG_BOTTOM = 0xFF202431;
+    private static final int PANEL = 0xFF242A38;
+    private static final int PANEL_LIGHT = 0xFF303849;
+    private static final int PANEL_HOVER = 0xFF3A4559;
+    private static final int WHITE = 0xFFF4F1EA;
+    private static final int MUTED = 0xFFAAAEBB;
+    private static final int CYAN = 0xFF55C7B4;
+    private static final int BLUE = 0xFF6D8FE8;
+    private static final int PURPLE = 0xFFB18AE0;
+    private static final int BORDER = 0xFFB58B52;
+    private static final int AMBER = 0xFFE0AE63;
 
     private static Text txt(String value) {
         return Text.literal(value);
@@ -42,68 +43,35 @@ public final class KeySwitchModMenu implements ModMenuApi {
         return layout == null ? id : layout.name();
     }
 
-    // Fast scanline rounded rectangle. One fill per row keeps GUI rendering cheap;
-    // the previous per-pixel supersampling caused thousands of draw calls every frame.
+    // Flat, low-cost geometry: crisp square corners and no per-pixel effects.
     private static void rounded(DrawContext context, int x, int y, int width, int height,
                                 int radius, int color) {
-        if (width <= 0 || height <= 0) return;
-        int r = Math.max(1, Math.min(radius, Math.min(width, height) / 2));
-        float centerY = (height - 1) / 2.0F;
-        float cornerCenter = r - 0.5F;
-        float radiusSquared = (r - 0.5F) * (r - 0.5F);
-
-        for (int row = 0; row < height; row++) {
-            float dy = Math.max(0.0F, Math.abs(row - centerY) - cornerCenter);
-            int inset = 0;
-            if (dy > 0.0F) {
-                float inside = (float) Math.sqrt(Math.max(0.0F, radiusSquared - dy * dy));
-                inset = Math.max(0, r - 1 - (int) inside);
-            }
-            int left = x + inset;
-            int right = x + width - inset;
-            if (right > left) context.fill(left, y + row, right, y + row + 1, color);
-        }
-    }
-
-    private static float pulse(long time, float speed, float phase) {
-        return 0.5F + 0.5F * (float) Math.sin(time * speed + phase);
+        if (width > 0 && height > 0) context.fill(x, y, x + width, y + height, color);
     }
 
     private static void background(DrawContext context, int width, int height) {
         context.fillGradient(0, 0, width, height, BG_TOP, BG_BOTTOM);
-        long time = Util.getMeasuringTimeMs();
-        int drift = (int) ((time / 30L) % (width + 520)) - 260;
-        int glowA = 13 + Math.round(9 * pulse(time, 0.0012F, 0.0F));
-        int glowB = 10 + Math.round(9 * pulse(time, 0.0009F, 2.1F));
-        rounded(context, drift - 190, 24, 380, height - 48, 180, (glowA << 24) | 0x003BAFFF);
-        rounded(context, width - 210, height / 3 - 70, 300, 300, 145, (glowB << 24) | 0x0028D8E8);
-        rounded(context, width / 5, height - 130, 210, 210, 100,
-                (Math.round(7 + 7 * pulse(time, 0.0007F, 4.0F)) << 24) | 0x003B72FF);
-        context.fillGradient(0, 0, width, 3, 0xFF36CFFF, 0xFF55E6FF);
-        context.fill(0, height - 1, width, height, 0x553BA8D8);
+        context.fill(0, 0, width, 3, AMBER);
+        context.fill(0, height - 2, width, height, 0x553F9C91);
+        // Restrained geometric corner accents; static to avoid frame-time animation work.
+        context.fill(width - 5, 0, width, height, 0x183F9C91);
+        context.fill(0, height - 5, width, height, 0x224D5A76);
     }
 
     private static void panel(DrawContext context, int x, int y, int width, int height) {
-        rounded(context, x - 7, y + 9, width + 14, height + 10, 34, 0x44000000);
-        rounded(context, x - 1, y - 1, width + 2, height + 2, 32, BORDER);
-        rounded(context, x, y, width, height, 30, PANEL);
-        long time = Util.getMeasuringTimeMs();
-        int shimmerX = x + 24 + (int) ((time / 18L) % Math.max(1, width - 72));
-        rounded(context, x + 22, y + 2, width - 44, 3, 2, 0xFF65E6FF);
-        rounded(context, shimmerX, y + 1, 54, 4, 2, 0xCCB7FBFF);
-        rounded(context, x + 18, y + 56, width - 36, 1, 1, 0x663B9AC5);
+        context.fill(x - 5, y + 6, x + width + 5, y + height + 6, 0x55000000);
+        context.fill(x - 1, y - 1, x + width + 1, y + height + 1, BORDER);
+        context.fill(x, y, x + width, y + height, PANEL);
+        context.fill(x + 1, y + 1, x + width - 1, y + 4, AMBER);
+        context.fill(x + 18, y + 57, x + width - 18, y + 58, 0x665B667A);
     }
 
     private static void card(DrawContext context, int x, int y, int width, int height,
                              boolean hovered, int accent) {
-        long time = Util.getMeasuringTimeMs();
-        int glowAlpha = hovered ? 55 + Math.round(35 * pulse(time, 0.006F, x * 0.03F)) : 35;
-        rounded(context, x - 2, y + 1, width + 4, height + 3, 25,
-                (glowAlpha << 24) | (accent & 0x00FFFFFF));
-        rounded(context, x, y + 3, width, height, 23, 0x44000000);
-        rounded(context, x, y, width, height, 22, hovered ? PANEL_HOVER : PANEL_LIGHT);
-        rounded(context, x + 10, y + 8, 4, height - 16, 2, accent);
-        rounded(context, x + 26, y + 1, width - 52, 1, 1, 0x7765DFFF);
+        context.fill(x, y + 3, x + width, y + height + 3, 0x44000000);
+        context.fill(x, y, x + width, y + height, hovered ? PANEL_HOVER : PANEL_LIGHT);
+        context.fill(x, y, x + 4, y + height, accent);
+        context.fill(x + 4, y, x + width, y + 1, 0x447F8CA5);
     }
 
     private static boolean inside(double mx, double my, int x, int y, int width, int height) {
@@ -140,7 +108,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             int left = panelX + 24;
             int right = panelX + panelW - 24;
             centered(context, textRenderer, "KEYSWITCH", width / 2, panelY + 19, WHITE);
-            centered(context, textRenderer, "INPUT LAYOUT CONTROL", width / 2, panelY + 38, CYAN);
+            centered(context, textRenderer, "INPUT LAYOUT CONTROL", width / 2, panelY + 38, AMBER);
             context.drawTextWithShadow(textRenderer, "PERSONALIZE YOUR INPUT", left, panelY + 72, MUTED);
 
             int rowY = panelY + 94;
@@ -153,15 +121,15 @@ public final class KeySwitchModMenu implements ModMenuApi {
             int pillW = 76;
             int pillX = right - pillW - 12;
             int pillY = rowY + 15;
-            rounded(context, pillX, pillY, pillW, 25, 13, enabled ? 0xFF12617B : 0xFF34536A);
-            rounded(context, pillX + 2, pillY + 2, pillW - 4, 21, 11, enabled ? 0xFF167F9C : 0xFF42647B);
+            rounded(context, pillX, pillY, pillW, 25, 0, enabled ? 0xFF557E70 : 0xFF515A6B);
+            rounded(context, pillX + 2, pillY + 2, pillW - 4, 21, 0, enabled ? 0xFF6D9C85 : 0xFF626D80);
             centered(context, textRenderer, enabled ? "ON" : "OFF", pillX + pillW / 2, pillY + 8, WHITE);
-            rounded(context, pillX + (enabled ? 56 : 8), pillY + 7, 13, 13, 7, enabled ? CYAN : 0xFFC1D9E7);
+            rounded(context, pillX + (enabled ? 56 : 8), pillY + 7, 13, 13, 0, enabled ? 0xFFE7D6B6 : 0xFFD4D7DE);
 
             int commandY = rowY + 66;
             boolean commandHover = inside(mouseX, mouseY, left, commandY, rowW, 54);
             card(context, left, commandY, rowW, 54, commandHover, BLUE);
-            rounded(context, left + 13, commandY + 9, 38, 36, 18, 0xFF1678A8);
+            rounded(context, left + 13, commandY + 9, 38, 36, 0, 0xFF586FA8);
             centered(context, textRenderer, "/", left + 30, commandY + 21, WHITE);
             context.drawTextWithShadow(textRenderer, "COMMAND KEY", left + 58, commandY + 10, MUTED);
             context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getCommandLanguage()),
@@ -171,7 +139,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             int chatY = commandY + 62;
             boolean chatHover = inside(mouseX, mouseY, left, chatY, rowW, 54);
             card(context, left, chatY, rowW, 54, chatHover, PURPLE);
-            rounded(context, left + 13, chatY + 9, 38, 36, 18, 0xFF1285A4);
+            rounded(context, left + 13, chatY + 9, 38, 36, 0, 0xFF765F9D);
             centered(context, textRenderer, "T", left + 30, chatY + 21, WHITE);
             context.drawTextWithShadow(textRenderer, "CHAT KEY", left + 58, chatY + 10, MUTED);
             context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getChatLanguage()),
@@ -265,7 +233,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
                     width / 2, panelY + 19, WHITE);
             centered(context, textRenderer, "Choose the layout for this key",
                     width / 2, panelY + 40, MUTED);
-            context.drawTextWithShadow(textRenderer, "SEARCH LANGUAGES", panelX + 23, panelY + 64, CYAN);
+            context.drawTextWithShadow(textRenderer, "SEARCH LANGUAGES", panelX + 23, panelY + 64, AMBER);
             super.render(context, mouseX, mouseY, delta);
 
             int listX = panelX + 22;
@@ -279,11 +247,11 @@ public final class KeySwitchModMenu implements ModMenuApi {
                 int y = listY + i * 36;
                 boolean hovered = inside(mouseX, mouseY, listX, y, rowW, 31);
                 boolean active = layout.id().equals(selected);
-                card(context, listX, y, rowW, 31, hovered || active, active ? CYAN : BLUE);
+                card(context, listX, y, rowW, 31, hovered || active, active ? AMBER : BLUE);
                 context.drawTextWithShadow(textRenderer, layout.name(), listX + 13, y + 10, WHITE);
                 context.drawTextWithShadow(textRenderer, layout.id().toUpperCase(Locale.ROOT),
                         listX + rowW - 66, y + 10, MUTED);
-                if (active) context.drawTextWithShadow(textRenderer, "✓", listX + rowW - 20, y + 9, CYAN);
+                if (active) context.drawTextWithShadow(textRenderer, "✓", listX + rowW - 20, y + 9, AMBER);
             }
 
             int footerY = panelY + panelH - 43;
