@@ -189,11 +189,11 @@ public final class KeySwitchModMenu implements ModMenuApi {
                     KeySwitchConfig.setEnabled(!KeySwitchConfig.isEnabled());
                     return true;
                 }
-                if (inside(mouseX, mouseY, left, tileY, tileW, 75)) {
+                if (inside(mouseX, mouseY, left, tileY, tileW, 86)) {
                     client.setScreen(new LanguagePickerScreen(this, true));
                     return true;
                 }
-                if (inside(mouseX, mouseY, left + tileW + 12, tileY, tileW, 75)) {
+                if (inside(mouseX, mouseY, left + tileW + 12, tileY, tileW, 86)) {
                     client.setScreen(new LanguagePickerScreen(this, false));
                     return true;
                 }
