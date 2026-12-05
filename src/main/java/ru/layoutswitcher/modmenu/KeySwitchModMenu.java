@@ -42,66 +42,77 @@ public final class KeySwitchModMenu implements ModMenuApi {
         return layout == null ? id : layout.name();
     }
 
-    // Supersampled scanline coverage gives rounded edges smooth alpha transitions.
-    // The GUI is still rendered at native resolution, but edge pixels receive fractional
-    // coverage instead of hard, stair-stepped clipping.
-    private static int covered(int color, float coverage) {
+    // 4x4 two-dimensional coverage on the curved edges. Unlike the old scanline
+    // approximation, this smooths both horizontal and vertical edge transitions.
+    private static int covered(int color, int samplesInside, int totalSamples) {
         int alpha = (color >>> 24) & 0xFF;
-        int smoothAlpha = Math.max(0, Math.min(255, Math.round(alpha * coverage)));
+        int smoothAlpha = Math.max(0, Math.min(255,
+                Math.round(alpha * (samplesInside / (float) totalSamples))));
         return (smoothAlpha << 24) | (color & 0x00FFFFFF);
+    }
+
+    private static boolean roundedContains(float px, float py, float width, float height, float radius) {
+        float cx = Math.max(radius, Math.min(width - radius, px));
+        float cy = Math.max(radius, Math.min(height - radius, py));
+        float dx = px - cx;
+        float dy = py - cy;
+        return dx * dx + dy * dy <= radius * radius;
     }
 
     private static void rounded(DrawContext context, int x, int y, int width, int height,
                                 int radius, int color) {
         if (width <= 0 || height <= 0) return;
         int r = Math.max(1, Math.min(radius, Math.min(width, height) / 2));
-        final int samples = 8;
+        final int samples = 4;
+        final int total = samples * samples;
 
         for (int row = 0; row < height; row++) {
-            float insetTotal = 0.0F;
-            for (int sample = 0; sample < samples; sample++) {
-                float sampleY = row + (sample + 0.5F) / samples;
-                float inset = 0.0F;
-                if (sampleY < r) {
-                    float dy = r - sampleY;
-                    inset = r - (float) Math.sqrt(Math.max(0.0F, r * r - dy * dy));
-                } else if (sampleY > height - r) {
-                    float dy = sampleY - (height - r);
-                    inset = r - (float) Math.sqrt(Math.max(0.0F, r * r - dy * dy));
-                }
-                insetTotal += inset;
-            }
-
-            float left = x + insetTotal / samples;
-            float right = x + width - insetTotal / samples;
-            int firstPixel = (int) Math.floor(left);
-            int endPixel = (int) Math.ceil(right);
-            if (endPixel <= firstPixel) continue;
-
-            if (endPixel - firstPixel == 1) {
-                context.fill(firstPixel, y + row, endPixel, y + row + 1,
-                        covered(color, Math.max(0.0F, right - left)));
+            int py = y + row;
+            if (row >= r && row < height - r) {
+                context.fill(x, py, x + width, py + 1, color);
                 continue;
             }
 
-            float leftCoverage = firstPixel + 1.0F - left;
-            float rightCoverage = right - (endPixel - 1.0F);
-
-            context.fill(firstPixel, y + row, firstPixel + 1, y + row + 1,
-                    covered(color, leftCoverage));
-            if (endPixel - firstPixel > 2) {
-                context.fill(firstPixel + 1, y + row, endPixel - 1, y + row + 1, color);
+            // The middle of the row is always fully covered; only the two curved
+            // corner zones need per-pixel coverage calculations.
+            if (width > r * 2) {
+                context.fill(x + r, py, x + width - r, py + 1, color);
             }
-            context.fill(endPixel - 1, y + row, endPixel, y + row + 1,
-                    covered(color, rightCoverage));
+
+            int edgeWidth = Math.min(r + 1, width / 2);
+            for (int side = 0; side < 2; side++) {
+                int start = side == 0 ? x : x + width - edgeWidth;
+                for (int px = start; px < start + edgeWidth; px++) {
+                    int insideCount = 0;
+                    for (int sy = 0; sy < samples; sy++) {
+                        for (int sx = 0; sx < samples; sx++) {
+                            float localX = px - x + (sx + 0.5F) / samples;
+                            float localY = row + (sy + 0.5F) / samples;
+                            if (roundedContains(localX, localY, width, height, r)) insideCount++;
+                        }
+                    }
+                    if (insideCount > 0) {
+                        context.fill(px, py, px + 1, py + 1, covered(color, insideCount, total));
+                    }
+                }
+            }
         }
     }
+
+    private static float pulse(long time, float speed, float phase) {
+        return 0.5F + 0.5F * (float) Math.sin(time * speed + phase);
+    }
+
     private static void background(DrawContext context, int width, int height) {
         context.fillGradient(0, 0, width, height, BG_TOP, BG_BOTTOM);
         long time = Util.getMeasuringTimeMs();
-        int drift = (int) ((time / 42L) % (width + 360)) - 180;
-        rounded(context, drift - 180, 34, 360, height - 68, 150, 0x123BAFFF);
-        rounded(context, width - 190, height / 3, 240, 240, 110, 0x1028D8E8);
+        int drift = (int) ((time / 30L) % (width + 520)) - 260;
+        int glowA = 13 + Math.round(9 * pulse(time, 0.0012F, 0.0F));
+        int glowB = 10 + Math.round(9 * pulse(time, 0.0009F, 2.1F));
+        rounded(context, drift - 190, 24, 380, height - 48, 180, (glowA << 24) | 0x003BAFFF);
+        rounded(context, width - 210, height / 3 - 70, 300, 300, 145, (glowB << 24) | 0x0028D8E8);
+        rounded(context, width / 5, height - 130, 210, 210, 100,
+                (Math.round(7 + 7 * pulse(time, 0.0007F, 4.0F)) << 24) | 0x003B72FF);
         context.fillGradient(0, 0, width, 3, 0xFF36CFFF, 0xFF55E6FF);
         context.fill(0, height - 1, width, height, 0x553BA8D8);
     }
@@ -110,16 +121,23 @@ public final class KeySwitchModMenu implements ModMenuApi {
         rounded(context, x - 7, y + 9, width + 14, height + 10, 34, 0x44000000);
         rounded(context, x - 1, y - 1, width + 2, height + 2, 32, BORDER);
         rounded(context, x, y, width, height, 30, PANEL);
+        long time = Util.getMeasuringTimeMs();
+        int shimmerX = x + 24 + (int) ((time / 18L) % Math.max(1, width - 72));
         rounded(context, x + 22, y + 2, width - 44, 3, 2, 0xFF65E6FF);
-        rounded(context, x + 18, y + 56, width - 36, 1, 1, 0x443B9AC5);
+        rounded(context, shimmerX, y + 1, 54, 4, 2, 0xCCB7FBFF);
+        rounded(context, x + 18, y + 56, width - 36, 1, 1, 0x663B9AC5);
     }
 
     private static void card(DrawContext context, int x, int y, int width, int height,
                              boolean hovered, int accent) {
-        rounded(context, x, y + 3, width, height, 23, 0x33000000);
+        long time = Util.getMeasuringTimeMs();
+        int glowAlpha = hovered ? 55 + Math.round(35 * pulse(time, 0.006F, x * 0.03F)) : 35;
+        rounded(context, x - 2, y + 1, width + 4, height + 3, 25,
+                (glowAlpha << 24) | (accent & 0x00FFFFFF));
+        rounded(context, x, y + 3, width, height, 23, 0x44000000);
         rounded(context, x, y, width, height, 22, hovered ? PANEL_HOVER : PANEL_LIGHT);
         rounded(context, x + 10, y + 8, 4, height - 16, 2, accent);
-        rounded(context, x + 26, y + 1, width - 52, 1, 1, 0x5565DFFF);
+        rounded(context, x + 26, y + 1, width - 52, 1, 1, 0x7765DFFF);
     }
 
     private static boolean inside(double mx, double my, int x, int y, int width, int height) {
