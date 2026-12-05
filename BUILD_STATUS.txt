@@ -1,10 +1,15 @@
-Source update:
-- Replaced obsolete ChatScreen keyPressed(III)Z injection with the Minecraft 1.21.11 KeyInput signature.
-- Removed the invalid charTyped(CI)Z injection from ChatScreen.
-- Added TextFieldWidgetMixin using charTyped(CharInput), translating only while ChatScreen is active.
-- Added KeySwitchInputState to pass the physical GLFW key code to the text-input callback.
-- Preserved build.bat and all existing project files/catalogue.
+KeySwitch 1.21.11 build status
+================================
 
-Validation:
-- Mixin targets and input record accessors were checked against Yarn 1.21.11+build.6 documentation.
-- A full Gradle/Fabric Loom build and in-game launch were not run in this environment.
+Source branch: main
+Verified commit: 49247f046a2a028075da2084cbf9a7c8e4722f28
+Build environment: GitHub Actions, Temurin JDK 21, Gradle 9.7.1
+Command: gradle --no-daemon --max-workers=1 clean build
+Result: BUILD SUCCESSFUL
+
+The build produced:
+- mc-layout-switcher-1.21.11.jar
+- mc-layout-switcher-1.21.11-sources.jar
+
+The project was compiled successfully. A live Minecraft client launch and
+in-game interaction test have not been performed in this environment.
