@@ -8,12 +8,15 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 public final class KeySwitchConfig {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("keyswitch.properties");
     private static volatile boolean enabled = true;
     private static volatile String chatLanguage = "ru";
     private static volatile String commandLanguage = "us";
+    private static final Set<String> favoriteLanguages = new LinkedHashSet<>();
 
     static { load(); }
     private KeySwitchConfig() {}
@@ -22,6 +25,13 @@ public final class KeySwitchConfig {
     public static void setEnabled(boolean value) { enabled = value; save(); }
     public static String getChatLanguage() { return chatLanguage; }
     public static String getCommandLanguage() { return commandLanguage; }
+    public static synchronized boolean isFavorite(String id) { return favoriteLanguages.contains(id); }
+    public static synchronized void toggleFavorite(String id) {
+        if (LayoutDictionary.get(id) == null) return;
+        if (!favoriteLanguages.add(id)) favoriteLanguages.remove(id);
+        save();
+    }
+    public static synchronized int favoriteCount() { return favoriteLanguages.size(); }
     public static void setChatLanguage(String value) {
         if (LayoutDictionary.get(value) != null) { chatLanguage = value; save(); }
     }
@@ -41,6 +51,10 @@ public final class KeySwitchConfig {
             if ("en".equals(command)) command = "us";
             if (LayoutDictionary.get(chat) != null) chatLanguage = chat;
             if (LayoutDictionary.get(command) != null) commandLanguage = command;
+            String favorites = properties.getProperty("favoriteLanguages", "");
+            for (String id : favorites.split(",")) {
+                if (LayoutDictionary.get(id) != null) favoriteLanguages.add(id);
+            }
         } catch (IOException ignored) { }
     }
 
@@ -49,6 +63,9 @@ public final class KeySwitchConfig {
         properties.setProperty("enabled", Boolean.toString(enabled));
         properties.setProperty("chatLanguage", chatLanguage);
         properties.setProperty("commandLanguage", commandLanguage);
+        synchronized (KeySwitchConfig.class) {
+            properties.setProperty("favoriteLanguages", String.join(",", favoriteLanguages));
+        }
         try {
             Files.createDirectories(FILE.getParent());
             try (OutputStream output = Files.newOutputStream(FILE)) {
