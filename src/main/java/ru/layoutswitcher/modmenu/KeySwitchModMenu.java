@@ -21,18 +21,19 @@ public final class KeySwitchModMenu implements ModMenuApi {
         return KeySwitchMainScreen::new;
     }
 
-    private static final int BG_TOP = 0xFF101722;
-    private static final int BG_BOTTOM = 0xFF17283A;
-    private static final int PANEL = 0xFF172536;
-    private static final int PANEL_LIGHT = 0xFF22364B;
-    private static final int PANEL_HOVER = 0xFF2C4862;
-    private static final int WHITE = 0xFFF2F7FC;
-    private static final int MUTED = 0xFFA8B9C9;
-    private static final int CYAN = 0xFF54D6D0;
-    private static final int BLUE = 0xFF58B8F4;
-    private static final int PURPLE = 0xFFAA91F2;
-    private static final int BORDER = 0xFF426C91;
-    private static final int AMBER = 0xFF86CFFF;
+    // Restrained graphite palette: blue is an accent, not a surface color.
+    private static final int BG_TOP = 0xFF111315;
+    private static final int BG_BOTTOM = 0xFF191D20;
+    private static final int PANEL = 0xFF202529;
+    private static final int PANEL_LIGHT = 0xFF292F33;
+    private static final int PANEL_HOVER = 0xFF343C41;
+    private static final int WHITE = 0xFFF2F0EA;
+    private static final int MUTED = 0xFFA5AAA9;
+    private static final int CYAN = 0xFF83B9A8;
+    private static final int BLUE = 0xFF79A9D2;
+    private static final int PURPLE = 0xFFC09AB5;
+    private static final int BORDER = 0xFF454D51;
+    private static final int AMBER = 0xFFD4A878;
 
     private static Text txt(String value) {
         return Text.literal(value);
@@ -51,28 +52,29 @@ public final class KeySwitchModMenu implements ModMenuApi {
 
     private static void background(DrawContext context, int width, int height) {
         context.fillGradient(0, 0, width, height, BG_TOP, BG_BOTTOM);
-        context.fill(0, 0, width, 3, BLUE);
-        context.fill(0, height - 2, width, height, 0x6654D6D0);
-        context.fill(width - 3, 0, width, height, 0x224B9FD0);
-        context.fill(0, height - 3, width, height, 0x224B9FD0);
-        for (int i = 0; i < 5; i++) context.fill(18 + i * 7, 18, 20 + i * 7, 20, 0x5577B9E8);
+        context.fill(0, 0, width, 2, 0xFF343B3E);
+        // Small, quiet corner marks give the screen a finished frame without flooding it with color.
+        context.fill(18, 18, 42, 19, 0x665B7485);
+        context.fill(18, 18, 19, 42, 0x665B7485);
+        context.fill(width - 42, height - 19, width - 18, height - 18, 0x665B7485);
+        context.fill(width - 19, height - 42, width - 18, height - 18, 0x665B7485);
     }
 
     private static void panel(DrawContext context, int x, int y, int width, int height) {
         context.fill(x - 5, y + 6, x + width + 5, y + height + 6, 0x55000000);
         context.fill(x - 1, y - 1, x + width + 1, y + height + 1, BORDER);
         context.fill(x, y, x + width, y + height, PANEL);
-        context.fill(x + 1, y + 1, x + width - 1, y + 4, AMBER);
-        context.fill(x + 18, y + 57, x + width - 18, y + 58, 0x665B667A);
+        context.fill(x + 1, y + 1, x + width - 1, y + 3, BLUE);
+        context.fill(x + 20, y + 59, x + width - 20, y + 60, 0x665B6265);
     }
 
     private static void card(DrawContext context, int x, int y, int width, int height,
                              boolean hovered, int accent) {
         context.fill(x, y + 3, x + width, y + height + 3, 0x44000000);
         context.fill(x, y, x + width, y + height, hovered ? PANEL_HOVER : PANEL_LIGHT);
-        context.fill(x, y, x + 4, y + height, accent);
-        context.fill(x + 4, y, x + width - 1, y + 1, 0x667FA6C8);
-        context.fill(x + width - 1, y + 1, x + width, y + height - 1, 0x334A789C);
+        context.fill(x, y, x + 3, y + height, accent);
+        context.fill(x + 3, y, x + width - 1, y + 1, 0x446F7B82);
+        context.fill(x + width - 1, y + 1, x + width, y + height - 1, 0x334A555B);
     }
 
     private static boolean inside(double mx, double my, int x, int y, int width, int height) {
@@ -95,7 +97,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
 
         @Override
         protected void init() {
-            panelW = Math.min(430, width - 32);
+            panelW = Math.min(500, width - 32);
             panelH = 310;
             panelX = (width - panelW) / 2;
             panelY = (height - panelH) / 2;
@@ -320,4 +322,96 @@ public final class KeySwitchModMenu implements ModMenuApi {
             if (client != null) client.setScreen(parent);
         }
     }
-}
+}        @Override
+        public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+            background(context, width, height);
+            panel(context, panelX, panelY, panelW, panelH);
+
+            int left = panelX + 24;
+            int right = panelX + panelW - 24;
+            boolean enabled = KeySwitchConfig.isEnabled();
+
+            // Brand header
+            context.fill(left, panelY + 17, left + 36, panelY + 53, 0xFF303A40);
+            context.fill(left + 5, panelY + 22, left + 31, panelY + 48, 0xFF485B67);
+            centered(context, textRenderer, "K", left + 18, panelY + 29, WHITE);
+            context.drawTextWithShadow(textRenderer, "KEYSWITCH", left + 49, panelY + 20, WHITE);
+            context.drawTextWithShadow(textRenderer, "INPUT LAYOUT MANAGER", left + 49, panelY + 36, MUTED);
+
+            int stateW = 76;
+            int stateX = right - stateW;
+            context.fill(stateX, panelY + 24, right, panelY + 45, enabled ? 0xFF29483F : 0xFF41474A);
+            context.fill(stateX + 7, panelY + 31, stateX + 13, panelY + 37, enabled ? CYAN : MUTED);
+            centered(context, textRenderer, enabled ? "ENABLED" : "DISABLED", stateX + 48, panelY + 30, WHITE);
+
+            context.fill(left, panelY + 65, right, panelY + 66, 0x665B6265);
+            context.drawTextWithShadow(textRenderer, "PREFERENCES", left, panelY + 77, AMBER);
+            context.drawTextWithShadow(textRenderer, "Set a separate layout for each shortcut", right - 207, panelY + 77, MUTED);
+
+            // One compact global toggle
+            int rowY = panelY + 99;
+            int rowW = panelW - 48;
+            boolean toggleHover = inside(mouseX, mouseY, left, rowY, rowW, 47);
+            card(context, left, rowY, rowW, 47, toggleHover, enabled ? CYAN : 0xFF737D80);
+            context.fill(left + 13, rowY + 10, left + 40, rowY + 37, 0xFF3B4649);
+            centered(context, textRenderer, "II", left + 26, rowY + 17, WHITE);
+            context.drawTextWithShadow(textRenderer, "Automatic switching", left + 51, rowY + 9, WHITE);
+            context.drawTextWithShadow(textRenderer, "Pause or resume layout changes", left + 51, rowY + 26, MUTED);
+            int pillX = right - 72;
+            context.fill(pillX, rowY + 12, pillX + 61, rowY + 35, enabled ? 0xFF36594D : 0xFF454C50);
+            centered(context, textRenderer, enabled ? "ON" : "OFF", pillX + 30, rowY + 19, WHITE);
+
+            // Two balanced shortcut tiles instead of three identical full-width rows
+            int gap = 12;
+            int tileW = (rowW - gap) / 2;
+            int tileY = rowY + 60;
+            int tileH = 75;
+            boolean commandHover = inside(mouseX, mouseY, left, tileY, tileW, tileH);
+            card(context, left, tileY, tileW, tileH, commandHover, BLUE);
+            context.fill(left + 12, tileY + 12, left + 42, tileY + 42, 0xFF3A4B57);
+            centered(context, textRenderer, "/", left + 27, tileY + 19, WHITE);
+            context.drawTextWithShadow(textRenderer, "COMMAND KEY", left + 51, tileY + 13, BLUE);
+            context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getCommandLanguage()),
+                    left + 51, tileY + 31, WHITE);
+            context.drawTextWithShadow(textRenderer, "EDIT  >", left + 13, tileY + 54, MUTED);
+
+            int chatX = left + tileW + gap;
+            boolean chatHover = inside(mouseX, mouseY, chatX, tileY, tileW, tileH);
+            card(context, chatX, tileY, tileW, tileH, chatHover, PURPLE);
+            context.fill(chatX + 12, tileY + 12, chatX + 42, tileY + 42, 0xFF51434D);
+            centered(context, textRenderer, "T", chatX + 27, tileY + 19, WHITE);
+            context.drawTextWithShadow(textRenderer, "CHAT KEY", chatX + 51, tileY + 13, PURPLE);
+            context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getChatLanguage()),
+                    chatX + 51, tileY + 31, WHITE);
+            context.drawTextWithShadow(textRenderer, "EDIT  >", chatX + 13, tileY + 54, MUTED);
+
+            centered(context, textRenderer, "CHOOSE A SHORTCUT TO CHANGE ITS LANGUAGE",
+                    width / 2, panelY + panelH - 20, MUTED);
+            super.render(context, mouseX, mouseY, delta);
+        }
+        @Override
+        public boolean mouseClicked(Click click, boolean doubled) {
+            double mouseX = click.x();
+            double mouseY = click.y();
+            if (click.button() == 0) {
+                int left = panelX + 24;
+                int rowW = panelW - 48;
+                int rowY = panelY + 99;
+                int tileW = (rowW - 12) / 2;
+                int tileY = rowY + 60;
+                if (inside(mouseX, mouseY, left, rowY, rowW, 47)) {
+                    KeySwitchConfig.setEnabled(!KeySwitchConfig.isEnabled());
+                    return true;
+                }
+                if (inside(mouseX, mouseY, left, tileY, tileW, 75)) {
+                    client.setScreen(new LanguagePickerScreen(this, true));
+                    return true;
+                }
+                if (inside(mouseX, mouseY, left + tileW + 12, tileY, tileW, 75)) {
+                    client.setScreen(new LanguagePickerScreen(this, false));
+                    return true;
+                }
+            }
+            return super.mouseClicked(click, doubled);
+        }
+
