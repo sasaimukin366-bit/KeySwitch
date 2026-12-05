@@ -42,24 +42,60 @@ public final class KeySwitchModMenu implements ModMenuApi {
         return layout == null ? id : layout.name();
     }
 
-    // Rounded rectangles are drawn as horizontal spans to keep the menu soft-edged
-    // without depending on external rendering libraries.
-    private static void rounded(DrawContext context, int x, int y, int width, int height,
-                                int radius, int color) {
-        int r = Math.max(1, Math.min(radius, Math.min(width, height) / 2));
-        for (int row = 0; row < height; row++) {
-            int inset = 0;
-            if (row < r) {
-                double dy = r - row - 0.5;
-                inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy));
-            } else if (row >= height - r) {
-                double dy = row - (height - r) + 0.5;
-                inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy));
-            }
-            context.fill(x + inset, y + row, x + width - inset, y + row + 1, color);
-        }
+    // Supersampled scanline coverage gives rounded edges smooth alpha transitions.
+    // The GUI is still rendered at native resolution, but edge pixels receive fractional
+    // coverage instead of hard, stair-stepped clipping.
+    private static int covered(int color, float coverage) {
+        int alpha = (color >>> 24) & 0xFF;
+        int smoothAlpha = Math.max(0, Math.min(255, Math.round(alpha * coverage)));
+        return (smoothAlpha << 24) | (color & 0x00FFFFFF);
     }
 
+    private static void rounded(DrawContext context, int x, int y, int width, int height,
+                                int radius, int color) {
+        if (width <= 0 || height <= 0) return;
+        int r = Math.max(1, Math.min(radius, Math.min(width, height) / 2));
+        final int samples = 8;
+
+        for (int row = 0; row < height; row++) {
+            float insetTotal = 0.0F;
+            for (int sample = 0; sample < samples; sample++) {
+                float sampleY = row + (sample + 0.5F) / samples;
+                float inset = 0.0F;
+                if (sampleY < r) {
+                    float dy = r - sampleY;
+                    inset = r - (float) Math.sqrt(Math.max(0.0F, r * r - dy * dy));
+                } else if (sampleY > height - r) {
+                    float dy = sampleY - (height - r);
+                    inset = r - (float) Math.sqrt(Math.max(0.0F, r * r - dy * dy));
+                }
+                insetTotal += inset;
+            }
+
+            float left = x + insetTotal / samples;
+            float right = x + width - insetTotal / samples;
+            int firstPixel = (int) Math.floor(left);
+            int endPixel = (int) Math.ceil(right);
+            if (endPixel <= firstPixel) continue;
+
+            if (endPixel - firstPixel == 1) {
+                context.fill(firstPixel, y + row, endPixel, y + row + 1,
+                        covered(color, Math.max(0.0F, right - left)));
+                continue;
+            }
+
+            float leftCoverage = firstPixel + 1.0F - left;
+            float rightCoverage = right - (endPixel - 1.0F);
+
+            context.fill(firstPixel, y + row, firstPixel + 1, y + row + 1,
+                    covered(color, leftCoverage));
+            if (endPixel - firstPixel > 2) {
+                context.fill(firstPixel + 1, y + row, endPixel - 1, y + row + 1, color);
+            }
+            context.fill(endPixel - 1, y + row, endPixel, y + row + 1,
+                    covered(color, rightCoverage));
+        }
+    }
     private static void background(DrawContext context, int width, int height) {
         context.fillGradient(0, 0, width, height, BG_TOP, BG_BOTTOM);
         long time = Util.getMeasuringTimeMs();
