@@ -16,6 +16,6 @@ public abstract class ChatScreenMixin {
         String target = text != null && text.startsWith("/")
                 ? KeySwitchConfig.getCommandLayout()
                 : KeySwitchConfig.getChatLayout();
-        WindowsLayoutManager.switchTo(target, KeySwitchConfig.getShortcut());
+        WindowsLayoutManager.switchTo(target);
     }
 }
