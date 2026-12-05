@@ -16,7 +16,6 @@ public final class KeySwitchConfig {
     private static volatile String chatLayout = "00000419";
     private static volatile String commandLayout = "00000409";
     private static volatile String uiLanguage = "en";
-    private static volatile String shortcut = "SHIFT+ALT";
 
     static { load(); }
     private KeySwitchConfig() {}
@@ -26,18 +25,10 @@ public final class KeySwitchConfig {
     public static String getChatLayout() { return chatLayout; }
     public static String getCommandLayout() { return commandLayout; }
     public static String getUiLanguage() { return uiLanguage; }
-    public static String getShortcut() { return shortcut; }
     public static void setChatLayout(String id) { if (isAvailable(id)) { chatLayout = id; save(); } }
     public static void setCommandLayout(String id) { if (isAvailable(id)) { commandLayout = id; save(); } }
     public static void setUiLanguage(String value) { if (UI_LANGUAGES.contains(value)) { uiLanguage = value; save(); } }
-    public static void cycleShortcut() {
-        shortcut = switch (shortcut) {
-            case "SHIFT+ALT" -> "CTRL+SHIFT";
-            case "CTRL+SHIFT" -> "CTRL+ALT";
-            default -> "SHIFT+ALT";
-        };
-        save();
-    }
+
     private static boolean isAvailable(String id) {
         return WindowsLayoutManager.getLayouts().stream().anyMatch(layout -> layout.id().equalsIgnoreCase(id));
     }
@@ -52,8 +43,6 @@ public final class KeySwitchConfig {
             commandLayout = p.getProperty("commandLayout", "00000409").toUpperCase();
             String ui = p.getProperty("uiLanguage", "en");
             if (UI_LANGUAGES.contains(ui)) uiLanguage = ui;
-            String key = p.getProperty("shortcut", "SHIFT+ALT");
-            if (Set.of("SHIFT+ALT", "CTRL+SHIFT", "CTRL+ALT").contains(key)) shortcut = key;
         } catch (IOException e) {
             System.err.println("[KeySwitch] Could not load config: " + e.getMessage());
         }
@@ -65,7 +54,6 @@ public final class KeySwitchConfig {
         p.setProperty("chatLayout", chatLayout);
         p.setProperty("commandLayout", commandLayout);
         p.setProperty("uiLanguage", uiLanguage);
-        p.setProperty("shortcut", shortcut);
         try {
             Files.createDirectories(FILE.getParent());
             try (OutputStream out = Files.newOutputStream(FILE)) { p.store(out, "KeySwitch configuration"); }
