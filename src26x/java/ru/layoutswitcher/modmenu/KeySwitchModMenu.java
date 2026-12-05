@@ -165,8 +165,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
                 WindowsLayoutManager.Layout layout = filtered.get(offset + i);
                 int rowY = y + i * 22;
                 Button button = addRenderableWidget(Button.builder(Component.literal(
-                        (layout.id().equalsIgnoreCase(selected) ? "» " : "")
-                                + layout.name() + "  [" + layout.id() + "]"), b -> {
+                        (layout.id().equalsIgnoreCase(selected) ? "» " : "") + layout.name()), b -> {
                     if (command) KeySwitchConfig.setCommandLayout(layout.id());
                     else KeySwitchConfig.setChatLayout(layout.id());
                     onClose();
