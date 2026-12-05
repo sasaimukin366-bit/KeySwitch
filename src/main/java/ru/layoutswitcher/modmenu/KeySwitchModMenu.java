@@ -2,11 +2,9 @@ package ru.layoutswitcher.modmenu;
 
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
-import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.text.Text;
 import ru.layoutswitcher.KeySwitchConfig;
 import ru.layoutswitcher.LayoutDictionary;
@@ -158,65 +156,9 @@ public final class KeySwitchModMenu implements ModMenuApi {
         private int rows = 8;
         private TextFieldWidget search;
         private ButtonWidget favoritesButton;
-        private LanguageScrollSlider scrollSlider;
         private int offset;
         private boolean favoritesOnly;
 
-        private final class LanguageScrollSlider extends SliderWidget {
-            LanguageScrollSlider(int x, int y, int height) {
-                super(x, y, 18, height, Text.empty(),
-                        maxOffset() == 0 ? 0.0 : (double) offset / maxOffset());
-            }
-
-            @Override
-            protected void updateMessage() {
-                // No text label on the vertical slider.
-            }
-
-            @Override
-            protected void applyValue() {
-                int nextOffset = (int) Math.round(value * maxOffset());
-                if (nextOffset != offset) {
-                    offset = nextOffset;
-                    rebuildRows();
-                }
-            }
-
-            private void setFromMouse(double mouseY) {
-                double trackHeight = Math.max(1, getHeight() - 8);
-                value = Math.max(0.0, Math.min(1.0,
-                        (mouseY - getY() - 4.0) / trackHeight));
-                applyValue();
-            }
-
-            @Override
-            public void onClick(Click click, boolean doubled) {
-                setFromMouse(click.y());
-            }
-
-            @Override
-            protected void onDrag(Click click, double offsetX, double offsetY) {
-                setFromMouse(click.y());
-            }
-
-            @Override
-            public void renderWidget(net.minecraft.client.gui.DrawContext context,
-                                         int mouseX, int mouseY, float delta) {
-                int centerX = getX() + getWidth() / 2;
-                int trackTop = getY() + 4;
-                int trackBottom = getY() + getHeight() - 4;
-                context.fill(centerX - 2, trackTop, centerX + 2, trackBottom, 0xFF555555);
-                int thumbY = trackTop + (int) Math.round(
-                        value * Math.max(0, trackBottom - trackTop - 8));
-                int thumbColor = isHovered() ? 0xFFFFFFFF : 0xFFE0E0E0;
-                context.fill(getX() + 2, thumbY, getX() + getWidth() - 2, thumbY + 8, 0xFF202020);
-                context.fill(getX() + 3, thumbY + 1, getX() + getWidth() - 3, thumbY + 7, thumbColor);
-            }
-
-            void syncToOffset() {
-                value = maxOffset() == 0 ? 0.0 : (double) offset / maxOffset();
-            }
-        }
 
         LanguagePickerScreen(Screen parent, boolean command) {
             super(Text.literal(tr("Select language")));
@@ -250,10 +192,6 @@ public final class KeySwitchModMenu implements ModMenuApi {
             }).dimensions(x, y + 25, contentWidth, 20).build());
 
             filter();
-            int sliderY = y + 48;
-            int sliderHeight = rows * 22 - 2;
-            scrollSlider = addDrawableChild(new LanguageScrollSlider(x + listWidth - 18, sliderY, sliderHeight));
-
             rebuildRows();
 
             addDrawableChild(ButtonWidget.builder(Text.literal(tr("Back")), button -> close())
@@ -288,7 +226,6 @@ public final class KeySwitchModMenu implements ModMenuApi {
             // Remove only language-row controls. Footer navigation and Back stay attached to the screen.
             for (ButtonWidget rowButton : rowButtons) remove(rowButton);
             rowButtons.clear();
-            if (scrollSlider != null) scrollSlider.syncToOffset();
             int x = search.getX();
             int y = search.getY() + 48;
             int width = search.getWidth();
@@ -312,6 +249,21 @@ public final class KeySwitchModMenu implements ModMenuApi {
                         }).dimensions(x + width - 25, rowY, 25, 20).build());
                 rowButtons.add(favoriteButton);
             }
+        }
+
+        @Override
+        public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+            if (search != null) {
+                int listTop = search.getY() + 48;
+                int listBottom = listTop + rows * 22;
+                if (mouseX >= search.getX() && mouseX <= search.getX() + search.getWidth()
+                        && mouseY >= listTop && mouseY <= listBottom && verticalAmount != 0) {
+                    offset = Math.max(0, Math.min(maxOffset(), offset + (verticalAmount < 0 ? 1 : -1)));
+                    rebuildRows();
+                    return true;
+                }
+            }
+            return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
         }
 
         @Override
