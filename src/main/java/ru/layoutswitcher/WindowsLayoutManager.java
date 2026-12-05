@@ -18,7 +18,7 @@ public final class WindowsLayoutManager {
     private static final int WM_INPUTLANGCHANGEREQUEST = 0x0050;
 
     public record Layout(String id, String name) {
-        @Override public String toString() { return name + " (" + id + ")"; }
+        @Override public String toString() { return name; }
     }
 
     private interface User32 extends StdCallLibrary {
@@ -37,11 +37,17 @@ public final class WindowsLayoutManager {
 
     public static synchronized List<Layout> refresh() {
         if (!isWindows()) { layouts = List.of(); return layouts; }
-        String script = "$p=Get-ItemProperty 'HKCU:\\Keyboard Layout\\Preload'; " +
+        String script = "Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public static class KeySwitchNative { [DllImport(\"shlwapi.dll\", CharSet=CharSet.Unicode)] public static extern int SHLoadIndirectString(string source, StringBuilder output, uint length, IntPtr reserved); }' -ErrorAction SilentlyContinue; " +
+                "$p=Get-ItemProperty 'HKCU:\\Keyboard Layout\\Preload'; " +
                 "$p.PSObject.Properties | Where-Object {$_.Name -match '^\\d+$'} | " +
                 "Sort-Object {[int]$_.Name} | ForEach-Object { " +
-                "$id=[string]$_.Value; $k=Get-ItemProperty ('HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts\\'+$id) -ErrorAction SilentlyContinue; " +
-                "$n=[string]$k.'Layout Text'; if(!$n){$n=$id}; Write-Output ($id+'|'+$n) }";
+                "$id=([string]$_.Value).ToUpper(); $k=Get-ItemProperty ('HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts\\'+$id) -ErrorAction SilentlyContinue; " +
+                "$n=[string]$k.'Layout Text'; " +
+                "if($n -match '^@'){ $src=[Environment]::ExpandEnvironmentVariables($n); $buf=New-Object System.Text.StringBuilder 512; " +
+                "try { if([KeySwitchNative]::SHLoadIndirectString($src,$buf,512,[IntPtr]::Zero) -eq 0 -and $buf.Length -gt 0){$n=$buf.ToString()} } catch {} }; " +
+                "if(!$n -or $n -match '^0*[0-9A-Fa-f]{4,8}$'){ " +
+                "try { $lcid=[Convert]::ToInt32($id.Substring(4),16); $n=[Globalization.CultureInfo]::GetCultureInfo($lcid).EnglishName } catch { $n=$id } }; " +
+                "Write-Output ($id+'|'+$n) }";
         List<Layout> found = new ArrayList<>();
         try {
             Process process = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
