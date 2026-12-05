@@ -202,7 +202,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
                 int rowW = panelW - 48;
                 int rowY = panelY + 105;
                 int tileW = (rowW - 12) / 2;
-                int tileY = rowY + 59;
+                int tileY = rowY + 108;
                 if (inside(mouseX, mouseY, left, rowY, rowW, 47)) {
                     KeySwitchConfig.setEnabled(!KeySwitchConfig.isEnabled());
                     return true;
