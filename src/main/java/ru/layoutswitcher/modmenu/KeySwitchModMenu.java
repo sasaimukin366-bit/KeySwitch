@@ -21,17 +21,17 @@ public final class KeySwitchModMenu implements ModMenuApi {
         return KeySwitchMainScreen::new;
     }
 
-    private static final int BG_TOP = 0xFF061426;
-    private static final int BG_BOTTOM = 0xFF092B49;
-    private static final int PANEL = 0xF5102942;
-    private static final int PANEL_LIGHT = 0xFF123B5B;
-    private static final int PANEL_HOVER = 0xFF195477;
+    private static final int BG_TOP = 0xFF041B38;
+    private static final int BG_BOTTOM = 0xFF073F68;
+    private static final int PANEL = 0xF5082C4B;
+    private static final int PANEL_LIGHT = 0xFF104B70;
+    private static final int PANEL_HOVER = 0xFF176B91;
     private static final int WHITE = 0xFFF2FAFF;
-    private static final int MUTED = 0xFF9DC5DC;
-    private static final int CYAN = 0xFF55E6FF;
-    private static final int BLUE = 0xFF398DFF;
-    private static final int PURPLE = 0xFF39C8E8;
-    private static final int BORDER = 0xFF28749A;
+    private static final int MUTED = 0xFFB4DDF2;
+    private static final int CYAN = 0xFF65F0FF;
+    private static final int BLUE = 0xFF42A5FF;
+    private static final int PURPLE = 0xFF36D4E8;
+    private static final int BORDER = 0xFF269CCB;
 
     private static Text txt(String value) {
         return Text.literal(value);
@@ -71,19 +71,19 @@ public final class KeySwitchModMenu implements ModMenuApi {
     }
 
     private static void panel(DrawContext context, int x, int y, int width, int height) {
-        rounded(context, x - 5, y + 7, width + 10, height + 8, 24, 0x44000000);
-        rounded(context, x - 1, y - 1, width + 2, height + 2, 23, BORDER);
-        rounded(context, x, y, width, height, 22, PANEL);
-        rounded(context, x + 2, y + 2, width - 4, 3, 2, 0xFF55CFFF);
+        rounded(context, x - 7, y + 9, width + 14, height + 10, 34, 0x44000000);
+        rounded(context, x - 1, y - 1, width + 2, height + 2, 32, BORDER);
+        rounded(context, x, y, width, height, 30, PANEL);
+        rounded(context, x + 22, y + 2, width - 44, 3, 2, 0xFF65E6FF);
         rounded(context, x + 18, y + 56, width - 36, 1, 1, 0x443B9AC5);
     }
 
     private static void card(DrawContext context, int x, int y, int width, int height,
                              boolean hovered, int accent) {
-        rounded(context, x, y + 2, width, height, 14, 0x33000000);
-        rounded(context, x, y, width, height, 14, hovered ? PANEL_HOVER : PANEL_LIGHT);
-        rounded(context, x + 1, y + 1, 4, height - 2, 2, accent);
-        rounded(context, x + 12, y + 1, width - 24, 1, 1, 0x335EC8F0);
+        rounded(context, x, y + 3, width, height, 23, 0x33000000);
+        rounded(context, x, y, width, height, 22, hovered ? PANEL_HOVER : PANEL_LIGHT);
+        rounded(context, x + 10, y + 8, 4, height - 16, 2, accent);
+        rounded(context, x + 26, y + 1, width - 52, 1, 1, 0x5565DFFF);
     }
 
     private static boolean inside(double mx, double my, int x, int y, int width, int height) {
@@ -141,7 +141,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             int commandY = rowY + 66;
             boolean commandHover = inside(mouseX, mouseY, left, commandY, rowW, 54);
             card(context, left, commandY, rowW, 54, commandHover, BLUE);
-            rounded(context, left + 13, commandY + 11, 34, 32, 11, 0xFF1D6390);
+            rounded(context, left + 13, commandY + 9, 38, 36, 18, 0xFF1678A8);
             centered(context, textRenderer, "/", left + 30, commandY + 21, WHITE);
             context.drawTextWithShadow(textRenderer, "COMMAND KEY", left + 58, commandY + 10, MUTED);
             context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getCommandLanguage()),
@@ -151,7 +151,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             int chatY = commandY + 62;
             boolean chatHover = inside(mouseX, mouseY, left, chatY, rowW, 54);
             card(context, left, chatY, rowW, 54, chatHover, PURPLE);
-            rounded(context, left + 13, chatY + 11, 34, 32, 11, 0xFF176B83);
+            rounded(context, left + 13, chatY + 9, 38, 36, 18, 0xFF1285A4);
             centered(context, textRenderer, "T", left + 30, chatY + 21, WHITE);
             context.drawTextWithShadow(textRenderer, "CHAT KEY", left + 58, chatY + 10, MUTED);
             context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getChatLanguage()),
@@ -271,7 +271,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
                     : (offset + 1) + "–" + Math.min(offset + ROWS, filtered.size()) + " of " + filtered.size();
             context.drawTextWithShadow(textRenderer, count, panelX + 23, footerY + 8, MUTED);
             int backX = panelX + panelW - 105;
-            rounded(context, backX, footerY, 82, 27, 13, inside(mouseX, mouseY, backX, footerY, 82, 27)
+            rounded(context, backX, footerY, 82, 27, 14, inside(mouseX, mouseY, backX, footerY, 82, 27)
                     ? 0xFF236F98 : 0xFF174765);
             centered(context, textRenderer, "BACK", backX + 41, footerY + 9, WHITE);
         }
