@@ -63,14 +63,12 @@ public final class LayoutDictionary {
         add("ir", "Persian", "\u0636\u0635\u062b\u0642\u0641\u063a\u0639\u0647\u062e\u062d\u062c\u0686\u0634\u0633\u06cc\u0628\u0644\u0627\u062a\u0646\u0645\u06a9\u06af\u0638\u0637\u0632\u0631\u0630\u062f\u067e\u0648./");
         add("pl", "Polish", "qwertyuiop[]asdfghjkl;'zxcvbnm,./");
         add("pt", "Portuguese", "qwertyuiop+]asdfghjkl\u00e7\u00bazxcvbnm,.-");
-        add("br", "Portuguese (Brazil)", "qwertyuiop[[asdfghjkl\u00e7'zxcvbnm,.;");
         add("ro", "Romanian", "qwertyuiop[]asdfghjkl;'zxcvbnm,./");
         add("ru", "Russian", "\u0439\u0446\u0443\u043a\u0435\u043d\u0433\u0448\u0449\u0437\u0445\u044a\u0444\u044b\u0432\u0430\u043f\u0440\u043e\u043b\u0434\u0436\u044d\u044f\u0447\u0441\u043c\u0438\u0442\u044c\u0431\u044e.");
         add("rs", "Serbian", "\u0459\u045a\u0435\u0440\u0442\u0437\u0443\u0438\u043e\u043f\u0448\u0452\u0430\u0441\u0434\u0444\u0433\u0445\u0458\u043a\u043b\u0447\u045b\u0436\u045f\u0446\u0432\u0431\u043d\u043c,.-");
         add("sk", "Slovak", "qwertzuiop\u00fa\u00e4asdfghjkl\u00f4\u00a7yxcvbnm,.-");
         add("si", "Slovenian", "qwertzuiop\u0161\u0111asdfghjkl\u010d\u0107yxcvbnm,.-");
         add("es", "Spanish", "qwertyuiop[+asdfghjkl\u00f1'zxcvbnm,.-");
-        add("latam", "Spanish (Latin America)", "qwertyuiop[+asdfghjkl\u00f1{zxcvbnm,.-");
         add("se", "Swedish", "qwertyuiop\u00e5]asdfghjkl\u00f6\u00e4zxcvbnm,.-");
         add("tj", "Tajik", "\u0439\u049b\u0443\u043a\u0435\u043d\u0433\u0448\u04b3\u0437\u0445\u044a\u0444\u04b7\u0432\u0430\u043f\u0440\u043e\u043b\u0434\u0436\u044d\u044f\u0447\u0441\u043c\u0438\u0442\u04e3\u0431\u044e.");
         add("th", "Thai", "\u0e46\u0e44\u0e33\u0e1e\u0e30\u0e31\u0e35\u0e23\u0e19\u0e22\u0e1a\u0e25\u0e1f\u0e2b\u0e01\u0e14\u0e40\u0e49\u0e48\u0e32\u0e2a\u0e27\u0e07\u0e1c\u0e1b\u0e41\u0e2d\u0e34\u0e37\u0e17\u0e21\u0e43\u0e1d");
