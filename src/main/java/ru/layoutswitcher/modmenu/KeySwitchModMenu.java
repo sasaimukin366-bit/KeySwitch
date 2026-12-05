@@ -79,7 +79,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
                 context.fill(x + r, py, x + width - r, py + 1, color);
             }
 
-            int edgeWidth = Math.min(r + 1, width / 2);
+            int edgeWidth = Math.min(r, width / 2);
             for (int side = 0; side < 2; side++) {
                 int start = side == 0 ? x : x + width - edgeWidth;
                 for (int px = start; px < start + edgeWidth; px++) {
