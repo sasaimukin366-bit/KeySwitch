@@ -4,101 +4,294 @@ import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import ru.layoutswitcher.KeySwitchConfig;
 import ru.layoutswitcher.LayoutDictionary;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 public final class KeySwitchModMenu implements ModMenuApi {
-    @Override public ConfigScreenFactory<?> getModConfigScreenFactory() { return KeySwitchMainScreen::new; }
-    private static final int PANEL=0xE9161D30, EDGE=0xFF8A4DCC, ACCENT=0xFF55D6BE, FG=0xFFF3F4FF, MUTED=0xFFADB5D1;
-    private static Text txt(String s) { return Text.literal(s); }
-    private static void backdrop(DrawContext c,int w,int h) {
-        c.fillGradient(0,0,w,h,0xFF101426,0xFF24132E);
-        int gx=(int)((Util.getMeasuringTimeMs()/18L)%(w+180))-90;
-        c.fillGradient(gx-100,0,gx+100,h,0x183E9BFF,0x003E9BFF);
-        int x=w/2-172,y=h/2-112;
-        c.fill(x-2,y-2,x+174,y+354,EDGE);
-        c.fillGradient(x,y,x+172,y+352,PANEL,0xF51A203A);
-        c.fill(x+14,y+43,x+158,y+45,ACCENT);
+    @Override
+    public ConfigScreenFactory<?> getModConfigScreenFactory() {
+        return KeySwitchMainScreen::new;
     }
-    private static String lang(String id) { var l=LayoutDictionary.get(id); return l==null?id:l.name(); }
+
+    private static final int BG_TOP = 0xFF0A1020;
+    private static final int BG_BOTTOM = 0xFF171329;
+    private static final int PANEL = 0xF51A2236;
+    private static final int PANEL_LIGHT = 0xFF222D45;
+    private static final int PANEL_HOVER = 0xFF2B3855;
+    private static final int WHITE = 0xFFF4F6FF;
+    private static final int MUTED = 0xFF9BA8C4;
+    private static final int CYAN = 0xFF56E0D0;
+    private static final int BLUE = 0xFF6D8CFF;
+    private static final int PURPLE = 0xFFB17CFF;
+    private static final int BORDER = 0xFF354360;
+
+    private static Text txt(String value) {
+        return Text.literal(value);
+    }
+
+    private static String languageName(String id) {
+        LayoutDictionary.Layout layout = LayoutDictionary.get(id);
+        return layout == null ? id : layout.name();
+    }
+
+    private static void background(DrawContext context, int width, int height) {
+        context.fillGradient(0, 0, width, height, BG_TOP, BG_BOTTOM);
+        int drift = (int) ((Util.getMeasuringTimeMs() / 35L) % (width + 260)) - 130;
+        context.fillGradient(drift - 130, 0, drift + 130, height, 0x183E86FF, 0x003E86FF);
+        context.fill(0, 0, width, 2, 0xFF56E0D0);
+        context.fill(0, height - 2, width, height, 0x663B4D7B);
+    }
+
+    private static void panel(DrawContext context, int x, int y, int width, int height) {
+        context.fill(x - 5, y + 5, x + width + 5, y + height + 8, 0x55000000);
+        context.fill(x - 1, y - 1, x + width + 1, y + height + 1, BORDER);
+        context.fillGradient(x, y, x + width, y + height, PANEL, 0xF5121A2C);
+        context.fill(x + 1, y + 1, x + width - 1, y + 3, 0xFF637CA8);
+        context.fill(x + 18, y + 58, x + width - 18, y + 59, 0x443D557E);
+    }
+
+    private static void card(DrawContext context, int x, int y, int width, int height,
+                             boolean hovered, int accent) {
+        context.fill(x, y, x + width, y + height, hovered ? PANEL_HOVER : PANEL_LIGHT);
+        context.fill(x, y, x + 3, y + height, accent);
+        context.fill(x + 3, y, x + width, y + 1, 0x334D668D);
+        context.fill(x + 3, y + height - 1, x + width, y + height, 0x55313D58);
+    }
+
+    private static boolean inside(double mx, double my, int x, int y, int width, int height) {
+        return mx >= x && mx < x + width && my >= y && my < y + height;
+    }
+
+    private static void centered(DrawContext context, net.minecraft.client.font.TextRenderer renderer,
+                                 String value, int centerX, int y, int color) {
+        context.drawCenteredTextWithShadow(renderer, value, centerX, y, color);
+    }
 
     private static final class KeySwitchMainScreen extends Screen {
         private final Screen parent;
-        KeySwitchMainScreen(Screen parent) { super(txt("KeySwitch")); this.parent=parent; }
-        @Override protected void init() {
-            int x=width/2-145,y=height/2-52;
-            addDrawableChild(ButtonWidget.builder(txt("Enabled: "+(KeySwitchConfig.isEnabled()?"ON":"OFF")),b->{
-                KeySwitchConfig.setEnabled(!KeySwitchConfig.isEnabled()); b.setMessage(txt("Enabled: "+(KeySwitchConfig.isEnabled()?"ON":"OFF")));
-            }).dimensions(x,y,290,34).build());
-            addDrawableChild(ButtonWidget.builder(txt("When pressing /: "+lang(KeySwitchConfig.getCommandLanguage())),b->
-                client.setScreen(new LanguagePickerScreen(this,true))).dimensions(x,y+47,290,34).build());
-            addDrawableChild(ButtonWidget.builder(txt("When pressing T: "+lang(KeySwitchConfig.getChatLanguage())),b->
-                client.setScreen(new LanguagePickerScreen(this,false))).dimensions(x,y+94,290,34).build());
+        private int panelX, panelY, panelW, panelH;
+
+        KeySwitchMainScreen(Screen parent) {
+            super(txt("KeySwitch"));
+            this.parent = parent;
         }
-        @Override public void render(DrawContext c,int mx,int my,float d) {
-            backdrop(c,width,height);
-            c.drawCenteredTextWithShadow(textRenderer,"KEYSWITCH",width/2,height/2-88,FG);
-            c.drawCenteredTextWithShadow(textRenderer,"INPUT LAYOUT CONTROL",width/2,height/2-70,MUTED);
-            super.render(c,mx,my,d);
-            c.drawCenteredTextWithShadow(textRenderer,"Separate layouts for chat and commands",width/2,height/2+83,MUTED);
+
+        @Override
+        protected void init() {
+            panelW = Math.min(430, width - 32);
+            panelH = 310;
+            panelX = (width - panelW) / 2;
+            panelY = (height - panelH) / 2;
         }
-        @Override public void close() { if(client!=null)client.setScreen(parent); }
+
+        @Override
+        public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+            background(context, width, height);
+            panel(context, panelX, panelY, panelW, panelH);
+
+            int left = panelX + 24;
+            int right = panelX + panelW - 24;
+            centered(context, textRenderer, "KEYSWITCH", width / 2, panelY + 19, WHITE);
+            centered(context, textRenderer, "INPUT LAYOUT CONTROL", width / 2, panelY + 38, CYAN);
+            context.drawTextWithShadow(textRenderer, "PERSONALIZE YOUR INPUT", left, panelY + 72, MUTED);
+
+            int rowY = panelY + 94;
+            int rowW = panelW - 48;
+            boolean enabled = KeySwitchConfig.isEnabled();
+            boolean toggleHover = inside(mouseX, mouseY, left, rowY, rowW, 54);
+            card(context, left, rowY, rowW, 54, toggleHover, enabled ? CYAN : 0xFF65718B);
+            context.drawTextWithShadow(textRenderer, "Switching", left + 16, rowY + 11, WHITE);
+            context.drawTextWithShadow(textRenderer, "Enable or pause automatic layout changes", left + 16, rowY + 29, MUTED);
+            int pillW = 76;
+            int pillX = right - pillW - 12;
+            int pillY = rowY + 15;
+            context.fill(pillX, pillY, pillX + pillW, pillY + 25, enabled ? 0xFF164D4A : 0xFF3B4357);
+            context.fill(pillX + 2, pillY + 2, pillX + pillW - 2, pillY + 23, enabled ? 0xFF1E766E : 0xFF515D75);
+            centered(context, textRenderer, enabled ? "ON" : "OFF", pillX + pillW / 2, pillY + 8, WHITE);
+            context.fill(pillX + (enabled ? 56 : 8), pillY + 8, pillX + (enabled ? 68 : 20), pillY + 20, enabled ? CYAN : 0xFFADB8CC);
+
+            int commandY = rowY + 66;
+            boolean commandHover = inside(mouseX, mouseY, left, commandY, rowW, 54);
+            card(context, left, commandY, rowW, 54, commandHover, BLUE);
+            context.fill(left + 15, commandY + 13, left + 45, commandY + 41, 0xFF354A79);
+            centered(context, textRenderer, "/", left + 30, commandY + 21, WHITE);
+            context.drawTextWithShadow(textRenderer, "COMMAND KEY", left + 58, commandY + 10, MUTED);
+            context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getCommandLanguage()),
+                    left + 58, commandY + 27, WHITE);
+            context.drawTextWithShadow(textRenderer, "›", right - 22, commandY + 17, CYAN);
+
+            int chatY = commandY + 62;
+            boolean chatHover = inside(mouseX, mouseY, left, chatY, rowW, 54);
+            card(context, left, chatY, rowW, 54, chatHover, PURPLE);
+            context.fill(left + 15, chatY + 13, left + 45, chatY + 41, 0xFF4A3C70);
+            centered(context, textRenderer, "T", left + 30, chatY + 21, WHITE);
+            context.drawTextWithShadow(textRenderer, "CHAT KEY", left + 58, chatY + 10, MUTED);
+            context.drawTextWithShadow(textRenderer, languageName(KeySwitchConfig.getChatLanguage()),
+                    left + 58, chatY + 27, WHITE);
+            context.drawTextWithShadow(textRenderer, "›", right - 22, chatY + 17, CYAN);
+
+            centered(context, textRenderer, "Two independent layouts · one simple switch", width / 2,
+                    panelY + panelH - 24, MUTED);
+            super.render(context, mouseX, mouseY, delta);
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (button == 0) {
+                int left = panelX + 24;
+                int rowW = panelW - 48;
+                int rowY = panelY + 94;
+                if (inside(mouseX, mouseY, left, rowY, rowW, 54)) {
+                    KeySwitchConfig.setEnabled(!KeySwitchConfig.isEnabled());
+                    return true;
+                }
+                if (inside(mouseX, mouseY, left, rowY + 66, rowW, 54)) {
+                    client.setScreen(new LanguagePickerScreen(this, true));
+                    return true;
+                }
+                if (inside(mouseX, mouseY, left, rowY + 128, rowW, 54)) {
+                    client.setScreen(new LanguagePickerScreen(this, false));
+                    return true;
+                }
+            }
+            return super.mouseClicked(mouseX, mouseY, button);
+        }
+
+        @Override
+        public void close() {
+            if (client != null) client.setScreen(parent);
+        }
     }
 
     private static final class LanguagePickerScreen extends Screen {
-        private static final int ROWS=7;
-        private final Screen parent; private final boolean command;
-        private final List<LayoutDictionary.Layout> filtered=new ArrayList<>();
-        private final List<ButtonWidget> rowButtons=new ArrayList<>();
-        private TextFieldWidget search; private int offset;
-        LanguagePickerScreen(Screen parent,boolean command) { super(txt("Select language"));this.parent=parent;this.command=command; }
-        @Override protected void init() {
-            int x=width/2-145,top=height/2-132;
-            search=addDrawableChild(new TextFieldWidget(textRenderer,x,top+42,290,25,txt("Search")));
-            search.setPlaceholder(txt("Search language..."));
-            search.setChangedListener(v->{offset=0;filter();});
-            for(int i=0;i<ROWS;i++){
-                final int row=i;
-                rowButtons.add(addDrawableChild(ButtonWidget.builder(txt(""),b->choose(row)).dimensions(x,top+76+i*30,290,26).build()));
-            }
-            addDrawableChild(ButtonWidget.builder(txt("Back"),b->client.setScreen(parent)).dimensions(x,top+76+ROWS*30+7,290,27).build());
+        private static final int ROWS = 7;
+        private final Screen parent;
+        private final boolean command;
+        private final List<LayoutDictionary.Layout> filtered = new ArrayList<>();
+        private TextFieldWidget search;
+        private int offset;
+        private int panelX, panelY, panelW, panelH;
+
+        LanguagePickerScreen(Screen parent, boolean command) {
+            super(txt("Select language"));
+            this.parent = parent;
+            this.command = command;
+        }
+
+        @Override
+        protected void init() {
+            panelW = Math.min(460, width - 28);
+            panelH = Math.min(440, height - 24);
+            panelX = (width - panelW) / 2;
+            panelY = (height - panelH) / 2;
+            search = addDrawableChild(new TextFieldWidget(textRenderer, panelX + 22, panelY + 76,
+                    panelW - 44, 26, txt("Search")));
+            search.setPlaceholder(txt("Search by language name..."));
+            search.setChangedListener(value -> {
+                offset = 0;
+                filter();
+            });
             filter();
         }
+
         private void filter() {
-            filtered.clear(); String q=search==null?"":search.getText().trim().toLowerCase(Locale.ROOT);
-            for(var l:LayoutDictionary.all()) if(q.isEmpty()||l.name().toLowerCase(Locale.ROOT).contains(q)||l.id().toLowerCase(Locale.ROOT).contains(q)) filtered.add(l);
-            offset=Math.min(offset,Math.max(0,filtered.size()-ROWS));
-            for(int i=0;i<rowButtons.size();i++){
-                int n=offset+i; var b=rowButtons.get(i);
-                if(n<filtered.size()){
-                    var l=filtered.get(n); String selected=command?KeySwitchConfig.getCommandLanguage():KeySwitchConfig.getChatLanguage();
-                    b.visible=true;b.active=true;b.setMessage(txt((l.id().equals(selected)?"✓  ":"    ")+l.name()));
-                } else {b.visible=false;b.active=false;}
+            filtered.clear();
+            String query = search == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
+            for (LayoutDictionary.Layout layout : LayoutDictionary.all()) {
+                if (query.isEmpty()
+                        || layout.name().toLowerCase(Locale.ROOT).contains(query)
+                        || layout.id().toLowerCase(Locale.ROOT).contains(query)) {
+                    filtered.add(layout);
+                }
             }
+            offset = Math.min(offset, Math.max(0, filtered.size() - ROWS));
         }
-        private void choose(int row) {
-            int n=offset+row;if(n>=filtered.size())return;String id=filtered.get(n).id();
-            if(command)KeySwitchConfig.setCommandLanguage(id);else KeySwitchConfig.setChatLanguage(id);
-            client.setScreen(parent);
+
+        @Override
+        public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+            background(context, width, height);
+            panel(context, panelX, panelY, panelW, panelH);
+            centered(context, textRenderer, command ? "COMMAND LANGUAGE" : "CHAT LANGUAGE",
+                    width / 2, panelY + 19, WHITE);
+            centered(context, textRenderer, "Choose the layout for this key",
+                    width / 2, panelY + 40, MUTED);
+            context.drawTextWithShadow(textRenderer, "SEARCH LANGUAGES", panelX + 23, panelY + 64, CYAN);
+            super.render(context, mouseX, mouseY, delta);
+
+            int listX = panelX + 22;
+            int listY = panelY + 112;
+            int rowW = panelW - 44;
+            String selected = command ? KeySwitchConfig.getCommandLanguage() : KeySwitchConfig.getChatLanguage();
+            for (int i = 0; i < ROWS; i++) {
+                int index = offset + i;
+                if (index >= filtered.size()) break;
+                LayoutDictionary.Layout layout = filtered.get(index);
+                int y = listY + i * 36;
+                boolean hovered = inside(mouseX, mouseY, listX, y, rowW, 31);
+                boolean active = layout.id().equals(selected);
+                card(context, listX, y, rowW, 31, hovered || active, active ? CYAN : BLUE);
+                context.drawTextWithShadow(textRenderer, layout.name(), listX + 13, y + 10, WHITE);
+                context.drawTextWithShadow(textRenderer, layout.id().toUpperCase(Locale.ROOT),
+                        listX + rowW - 66, y + 10, MUTED);
+                if (active) context.drawTextWithShadow(textRenderer, "✓", listX + rowW - 20, y + 9, CYAN);
+            }
+
+            int footerY = panelY + panelH - 43;
+            String count = filtered.isEmpty() ? "No matching languages"
+                    : (offset + 1) + "–" + Math.min(offset + ROWS, filtered.size()) + " of " + filtered.size();
+            context.drawTextWithShadow(textRenderer, count, panelX + 23, footerY + 8, MUTED);
+            int backX = panelX + panelW - 105;
+            context.fill(backX, footerY, backX + 82, footerY + 27, inside(mouseX, mouseY, backX, footerY, 82, 27)
+                    ? 0xFF354A70 : 0xFF27334D);
+            centered(context, textRenderer, "BACK", backX + 41, footerY + 9, WHITE);
         }
-        @Override public boolean mouseScrolled(double mx,double my,double hx,double vy) {
-            int old=offset;offset=Math.max(0,Math.min(offset-(int)Math.signum(vy)*2,Math.max(0,filtered.size()-ROWS)));
-            if(old!=offset)filter();return true;
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (button == 0) {
+                int listX = panelX + 22;
+                int listY = panelY + 112;
+                int rowW = panelW - 44;
+                for (int i = 0; i < ROWS; i++) {
+                    int index = offset + i;
+                    if (index >= filtered.size()) break;
+                    int y = listY + i * 36;
+                    if (inside(mouseX, mouseY, listX, y, rowW, 31)) {
+                        String id = filtered.get(index).id();
+                        if (command) KeySwitchConfig.setCommandLanguage(id);
+                        else KeySwitchConfig.setChatLanguage(id);
+                        client.setScreen(parent);
+                        return true;
+                    }
+                }
+                int backX = panelX + panelW - 105;
+                int footerY = panelY + panelH - 43;
+                if (inside(mouseX, mouseY, backX, footerY, 82, 27)) {
+                    client.setScreen(parent);
+                    return true;
+                }
+            }
+            return super.mouseClicked(mouseX, mouseY, button);
         }
-        @Override public void render(DrawContext c,int mx,int my,float d) {
-            backdrop(c,width,height);
-            c.drawCenteredTextWithShadow(textRenderer,command?"COMMAND LANGUAGE":"CHAT LANGUAGE",width/2,height/2-107,FG);
-            c.drawCenteredTextWithShadow(textRenderer,"Choose a language",width/2,height/2-90,MUTED);
-            super.render(c,mx,my,d);
-            c.drawTextWithShadow(textRenderer,filtered.isEmpty()?"No languages found":(offset+1)+"–"+Math.min(offset+ROWS,filtered.size())+" / "+filtered.size(),width/2-139,height/2+126,ACCENT);
+
+        @Override
+        public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+            int old = offset;
+            offset = Math.max(0, Math.min(offset - (int) Math.signum(verticalAmount) * 2,
+                    Math.max(0, filtered.size() - ROWS)));
+            return old != offset || super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
         }
-        @Override public void close(){if(client!=null)client.setScreen(parent);}
+
+        @Override
+        public void close() {
+            if (client != null) client.setScreen(parent);
+        }
     }
 }
