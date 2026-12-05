@@ -163,14 +163,14 @@ public final class KeySwitchModMenu implements ModMenuApi {
         private boolean favoritesOnly;
 
         private final class LanguageScrollSlider extends SliderWidget {
-            LanguageScrollSlider(int x, int y, int width) {
-                super(x, y, width, 20, Text.literal("Scroll"),
+            LanguageScrollSlider(int x, int y, int height) {
+                super(x, y, 18, height, Text.empty(),
                         maxOffset() == 0 ? 0.0 : (double) offset / maxOffset());
             }
 
             @Override
             protected void updateMessage() {
-                setMessage(Text.literal("Scroll: " + Math.round(value * 100) + "%"));
+                // No text label on the vertical slider.
             }
 
             @Override
@@ -182,9 +182,39 @@ public final class KeySwitchModMenu implements ModMenuApi {
                 }
             }
 
+            private void setFromMouse(double mouseY) {
+                double trackHeight = Math.max(1, getHeight() - 8);
+                value = Math.max(0.0, Math.min(1.0,
+                        (mouseY - getY() - 4.0) / trackHeight));
+                applyValue();
+            }
+
+            @Override
+            protected void onClick(double mouseX, double mouseY) {
+                setFromMouse(mouseY);
+            }
+
+            @Override
+            protected void onDrag(double mouseX, double mouseY, double deltaX, double deltaY) {
+                setFromMouse(mouseY);
+            }
+
+            @Override
+            protected void renderWidget(net.minecraft.client.gui.DrawContext context,
+                                         int mouseX, int mouseY, float delta) {
+                int centerX = getX() + getWidth() / 2;
+                int trackTop = getY() + 4;
+                int trackBottom = getY() + getHeight() - 4;
+                context.fill(centerX - 2, trackTop, centerX + 2, trackBottom, 0xFF555555);
+                int thumbY = trackTop + (int) Math.round(
+                        value * Math.max(0, trackBottom - trackTop - 8));
+                int thumbColor = isHovered() ? 0xFFFFFFFF : 0xFFE0E0E0;
+                context.fill(getX() + 2, thumbY, getX() + getWidth() - 2, thumbY + 8, 0xFF202020);
+                context.fill(getX() + 3, thumbY + 1, getX() + getWidth() - 3, thumbY + 7, thumbColor);
+            }
+
             void syncToOffset() {
                 value = maxOffset() == 0 ? 0.0 : (double) offset / maxOffset();
-                updateMessage();
             }
         }
 
@@ -198,10 +228,11 @@ public final class KeySwitchModMenu implements ModMenuApi {
         protected void init() {
             int listWidth = Math.min(340, width - 32);
             int x = (width - listWidth) / 2;
+            int contentWidth = listWidth - 26;
             int y = Math.max(26, height / 2 - 125);
             rows = Math.max(1, Math.min(8, (height - (y + 48) - 82) / 22));
 
-            search = addDrawableChild(new TextFieldWidget(textRenderer, x, y, listWidth, 20,
+            search = addDrawableChild(new TextFieldWidget(textRenderer, x, y, contentWidth, 20,
                     Text.literal(tr("Search languages..."))));
             search.setPlaceholder(Text.literal(tr("Search languages...")));
             search.setChangedListener(value -> {
@@ -216,14 +247,17 @@ public final class KeySwitchModMenu implements ModMenuApi {
                 filter();
                 rebuildRows();
                 button.setMessage(favoritesText());
-            }).dimensions(x, y + 25, listWidth, 20).build());
+            }).dimensions(x, y + 25, contentWidth, 20).build());
+
+            filter();
+            int sliderY = y + 48;
+            int sliderHeight = rows * 22 - 2;
+            scrollSlider = addDrawableChild(new LanguageScrollSlider(x + listWidth - 18, sliderY, sliderHeight));
 
             rebuildRows();
 
-            scrollSlider = addDrawableChild(new LanguageScrollSlider(x, height - 52, listWidth));
-
             addDrawableChild(ButtonWidget.builder(Text.literal(tr("Back")), button -> close())
-                    .dimensions(x, height - 28, listWidth, 20).build());
+                    .dimensions(x, height - 28, contentWidth, 20).build());
         }
 
         private Text favoritesText() {
@@ -264,7 +298,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
                 int row = i;
                 int rowY = y + i * 22;
                 ButtonWidget languageButton = addDrawableChild(ButtonWidget.builder(Text.literal(
-                        (layout.id().equals(selected) ? "» " : "") + layout.name() + "  [" + layout.id() + "]"),
+                        (layout.id().equals(selected) ? "» " : "") + layout.name()),
                         button -> {
                             if (command) KeySwitchConfig.setCommandLanguage(layout.id());
                             else KeySwitchConfig.setChatLanguage(layout.id());
@@ -286,19 +320,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
             super.render(context, mouseX, mouseY, delta);
             String key = tr(command ? "Language for /" : "Language for T");
             context.drawCenteredTextWithShadow(textRenderer, key, width / 2, Math.max(8, search.getY() - 18), 0xFFFFFF);
-            context.drawTextWithShadow(textRenderer, (filtered.isEmpty() ? "0" : (offset + 1) + "-" +
-                    Math.min(offset + rows, filtered.size())) + " / " + filtered.size(),
-                    search.getX(), height - 64, 0xA0A0A0);
-        }
 
-        @Override
-        public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-            int old = offset;
-            offset = Math.max(0, Math.min(Math.max(0, filtered.size() - rows),
-                    offset - (int) Math.signum(verticalAmount) * 2));
-            if (old != offset) rebuildRows();
-            return old != offset || super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
-        }
 
         @Override
         public void close() {
