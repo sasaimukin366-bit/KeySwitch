@@ -25,7 +25,7 @@ public final class KeySwitchModMenu implements ModMenuApi {
         MainScreen(Screen parent) { super(Text.literal("KeySwitch")); this.parent = parent; }
 
         @Override protected void init() {
-            int w = Math.min(310, width - 32), x = (width - w) / 2, y = Math.max(25, height / 2 - 80);
+            int w = Math.min(310, width - 32), x = (width - w) / 2, y = Math.max(25, height / 2 - 68);
             addDrawableChild(ButtonWidget.builder(enabledText(), b -> {
                 KeySwitchConfig.setEnabled(!KeySwitchConfig.isEnabled());
                 b.setMessage(enabledText());
@@ -34,16 +34,12 @@ public final class KeySwitchModMenu implements ModMenuApi {
                     .dimensions(x, y + 25, w, 20).build());
             addDrawableChild(ButtonWidget.builder(layoutText(true), b -> client.setScreen(new Picker(this, true)))
                     .dimensions(x, y + 50, w, 20).build());
-            addDrawableChild(ButtonWidget.builder(shortcutText(), b -> {
-                KeySwitchConfig.cycleShortcut();
-                b.setMessage(shortcutText());
-            }).dimensions(x, y + 75, w, 20).build());
             addDrawableChild(ButtonWidget.builder(uiText(), b -> {
                 KeySwitchConfig.setUiLanguage("ru".equals(KeySwitchConfig.getUiLanguage()) ? "en" : "ru");
                 client.setScreen(new MainScreen(parent));
-            }).dimensions(x, y + 100, w, 20).build());
+            }).dimensions(x, y + 75, w, 20).build());
             addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), b -> close())
-                    .dimensions(x, y + 130, w, 20).build());
+                    .dimensions(x, y + 105, w, 20).build());
         }
 
         private Text enabledText() { return Text.literal(tr("Enabled", "Включено") + ": " + (KeySwitchConfig.isEnabled() ? tr("ON", "Да") : tr("OFF", "Нет"))); }
@@ -53,14 +49,10 @@ public final class KeySwitchModMenu implements ModMenuApi {
                     .map(WindowsLayoutManager.Layout::name).findFirst().orElse(id);
             return Text.literal(tr(command ? "Layout for /: " : "Layout for T: ", command ? "Раскладка для /: " : "Раскладка для T: ") + name);
         }
-        private Text shortcutText() {
-            String key = KeySwitchConfig.getShortcut().replace('+', ' ');
-            return Text.literal(tr("Switch shortcut: ", "Сочетание переключения: ") + key);
-        }
         private Text uiText() { return Text.literal(tr("Mod language: English", "Язык мода: Русский")); }
         @Override public void render(net.minecraft.client.gui.DrawContext c, int mx, int my, float d) {
             renderBackground(c, mx, my, d); super.render(c, mx, my, d);
-            c.drawCenteredTextWithShadow(textRenderer, title, width / 2, Math.max(10, height / 2 - 108), 0xFFFFFF);
+            c.drawCenteredTextWithShadow(textRenderer, title, width / 2, Math.max(10, height / 2 - 96), 0xFFFFFF);
         }
         @Override public void close() { if (client != null) client.setScreen(parent); }
     }
