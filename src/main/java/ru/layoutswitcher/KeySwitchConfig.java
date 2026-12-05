@@ -67,7 +67,7 @@ public final class KeySwitchConfig {
         } catch (IOException ignored) { }
     }
 
-    private static void save() {
+    private static synchronized void save() {
         Properties properties = new Properties();
         properties.setProperty("enabled", Boolean.toString(enabled));
         properties.setProperty("chatLanguage", chatLanguage);
@@ -81,6 +81,9 @@ public final class KeySwitchConfig {
             try (OutputStream output = Files.newOutputStream(FILE)) {
                 properties.store(output, "KeySwitch configuration");
             }
-        } catch (IOException ignored) { }
+        } catch (IOException exception) {
+            System.err.println("[KeySwitch] Could not save config file: " + FILE);
+            exception.printStackTrace();
+        }
     }
 }

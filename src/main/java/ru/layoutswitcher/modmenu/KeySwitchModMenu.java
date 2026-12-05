@@ -150,10 +150,11 @@ public final class KeySwitchModMenu implements ModMenuApi {
     }
 
     private static final class LanguagePickerScreen extends Screen {
-        private static final int ROWS = 8;
         private final Screen parent;
         private final boolean command;
         private final List<LayoutDictionary.Layout> filtered = new ArrayList<>();
+        private final List<ButtonWidget> rowButtons = new ArrayList<>();
+        private int rows = 8;
         private TextFieldWidget search;
         private ButtonWidget favoritesButton;
         private int offset;
@@ -169,7 +170,8 @@ public final class KeySwitchModMenu implements ModMenuApi {
         protected void init() {
             int listWidth = Math.min(340, width - 32);
             int x = (width - listWidth) / 2;
-            int y = Math.max(28, height / 2 - 125);
+            int y = Math.max(26, height / 2 - 125);
+            rows = Math.max(1, Math.min(8, (height - (y + 48) - 54) / 22));
 
             search = addDrawableChild(new TextFieldWidget(textRenderer, x, y, listWidth, 20,
                     Text.literal(tr("Search languages..."))));
@@ -189,16 +191,18 @@ public final class KeySwitchModMenu implements ModMenuApi {
             }).dimensions(x, y + 25, listWidth, 20).build());
 
             rebuildRows();
+            int footerY = height - 28;
+            int navWidth = (listWidth - 8) / 3;
             addDrawableChild(ButtonWidget.builder(Text.literal(tr("Previous")), button -> {
-                offset = Math.max(0, offset - ROWS);
+                offset = Math.max(0, offset - rows);
                 rebuildRows();
-            }).dimensions(x, y + 25 + 8 * 22, 105, 20).build());
+            }).dimensions(x, footerY, navWidth, 20).build());
             addDrawableChild(ButtonWidget.builder(Text.literal(tr("Next")), button -> {
-                offset = Math.min(Math.max(0, filtered.size() - ROWS), offset + ROWS);
+                offset = Math.min(Math.max(0, filtered.size() - rows), offset + rows);
                 rebuildRows();
-            }).dimensions(x + 110, y + 25 + 8 * 22, 105, 20).build());
+            }).dimensions(x + navWidth + 4, footerY, navWidth, 20).build());
             addDrawableChild(ButtonWidget.builder(Text.literal(tr("Back")), button -> close())
-                    .dimensions(x + listWidth - 105, y + 25 + 8 * 22, 105, 20).build());
+                    .dimensions(x + 2 * (navWidth + 4), footerY, listWidth - 2 * (navWidth + 4), 20).build());
         }
 
         private Text favoritesText() {
@@ -216,37 +220,37 @@ public final class KeySwitchModMenu implements ModMenuApi {
             }
             filtered.sort((a, b) -> Boolean.compare(
                     KeySwitchConfig.isFavorite(b.id()), KeySwitchConfig.isFavorite(a.id())));
-            offset = Math.min(offset, Math.max(0, filtered.size() - ROWS));
+            offset = Math.min(offset, Math.max(0, filtered.size() - rows));
         }
 
         private void rebuildRows() {
             if (search == null) return;
             filter();
-            // Recreate only the visible language rows; the search and navigation controls remain.
-            children().removeIf(element -> element instanceof ButtonWidget
-                    && element != favoritesButton
-                    && ((ButtonWidget) element).getY() >= search.getY() + 48
-                    && ((ButtonWidget) element).getY() < search.getY() + 48 + ROWS * 22);
+            // Remove only language-row controls. Footer navigation and Back stay attached to the screen.
+            children().removeAll(rowButtons);
+            rowButtons.clear();
             int x = search.getX();
             int y = search.getY() + 48;
             int width = search.getWidth();
             String selected = command ? KeySwitchConfig.getCommandLanguage() : KeySwitchConfig.getChatLanguage();
-            for (int i = 0; i < ROWS && offset + i < filtered.size(); i++) {
+            for (int i = 0; i < rows && offset + i < filtered.size(); i++) {
                 LayoutDictionary.Layout layout = filtered.get(offset + i);
                 int row = i;
                 int rowY = y + i * 22;
-                addDrawableChild(ButtonWidget.builder(Text.literal(
+                ButtonWidget languageButton = addDrawableChild(ButtonWidget.builder(Text.literal(
                         (layout.id().equals(selected) ? "» " : "") + layout.name() + "  [" + layout.id() + "]"),
                         button -> {
                             if (command) KeySwitchConfig.setCommandLanguage(layout.id());
                             else KeySwitchConfig.setChatLanguage(layout.id());
                             close();
                         }).dimensions(x, rowY, width - 28, 20).build());
-                addDrawableChild(ButtonWidget.builder(Text.literal(KeySwitchConfig.isFavorite(layout.id()) ? "★" : "☆"),
+                rowButtons.add(languageButton);
+                ButtonWidget favoriteButton = addDrawableChild(ButtonWidget.builder(Text.literal(KeySwitchConfig.isFavorite(layout.id()) ? "★" : "☆"),
                         button -> {
                             KeySwitchConfig.toggleFavorite(layout.id());
                             rebuildRows();
                         }).dimensions(x + width - 25, rowY, 25, 20).build());
+                rowButtons.add(favoriteButton);
             }
         }
 
@@ -257,14 +261,14 @@ public final class KeySwitchModMenu implements ModMenuApi {
             String key = tr(command ? "Language for /" : "Language for T");
             context.drawCenteredTextWithShadow(textRenderer, key, width / 2, Math.max(8, search.getY() - 18), 0xFFFFFF);
             context.drawTextWithShadow(textRenderer, (filtered.isEmpty() ? "0" : (offset + 1) + "-" +
-                    Math.min(offset + ROWS, filtered.size())) + " / " + filtered.size(),
-                    search.getX(), search.getY() + 25 + 8 * 22 + 6, 0xA0A0A0);
+                    Math.min(offset + rows, filtered.size())) + " / " + filtered.size(),
+                    search.getX(), height - 48, 0xA0A0A0);
         }
 
         @Override
         public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
             int old = offset;
-            offset = Math.max(0, Math.min(Math.max(0, filtered.size() - ROWS),
+            offset = Math.max(0, Math.min(Math.max(0, filtered.size() - rows),
                     offset - (int) Math.signum(verticalAmount) * 2));
             if (old != offset) rebuildRows();
             return old != offset || super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
