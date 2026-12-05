@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 
 public final class WindowsLayoutManager {
     private static final int WM_INPUTLANGCHANGEREQUEST = 0x0050;
+    private static final int KLF_ACTIVATE = 0x00000001;
 
     public record Layout(String id, String name) {
         @Override public String toString() { return name; }
@@ -80,7 +81,7 @@ public final class WindowsLayoutManager {
         String normalizedId = targetId.trim().toUpperCase();
         CompletableFuture.runAsync(() -> {
             try {
-                Pointer targetHkl = User32.INSTANCE.LoadKeyboardLayoutW(normalizedId, 0);
+                Pointer targetHkl = User32.INSTANCE.LoadKeyboardLayoutW(normalizedId, KLF_ACTIVATE);
                 if (targetHkl == null || Pointer.nativeValue(targetHkl) == 0) {
                     System.err.println("[KeySwitch] Windows could not load keyboard layout: " + normalizedId);
                     return;
