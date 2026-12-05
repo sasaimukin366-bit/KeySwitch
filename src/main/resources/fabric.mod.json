@@ -3,7 +3,7 @@
   "id": "keyswitch",
   "version": "${version}",
   "name": "KeySwitch",
-  "description": "Converts chat input using built-in keyboard layout maps; does not change the operating-system keyboard layout.",
+  "description": "Automatically converts keyboard input to your selected layout when opening chat or entering commands in Minecraft.",
   "environment": "client",
   "entrypoints": {
     "modmenu": [
