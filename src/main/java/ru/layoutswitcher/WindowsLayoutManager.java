@@ -18,7 +18,7 @@ public final class WindowsLayoutManager {
     private static final int VK_MENU = 0x12;
     private static final int VK_SHIFT = 0x10;
     private static final int KEYEVENTF_KEYUP = 0x0002;
-    private static final int MAX_SWITCH_ATTEMPTS = 64;
+    private static final int MAX_SWITCH_ATTEMPTS = 16;
     private static final Object SWITCH_LOCK = new Object();
 
     public record Layout(String id, String name) {
@@ -106,7 +106,7 @@ public final class WindowsLayoutManager {
                     }
 
                     for (int attempt = 1; attempt <= MAX_SWITCH_ATTEMPTS; attempt++) {
-                        if (sameHkl(User32.INSTANCE.GetKeyboardLayout(threadId), targetHkl)) {
+                        if (sameLanguage(User32.INSTANCE.GetKeyboardLayout(threadId), targetHkl)) {
                             System.out.println("[KeySwitch] Activated KLID " + normalizedId + " after " + (attempt - 1) + " Alt+Shift press(es).");
                             return;
                         }
@@ -123,7 +123,7 @@ public final class WindowsLayoutManager {
                         // Give Windows time to process the shortcut, then verify the target UI thread.
                         for (int poll = 0; poll < 6; poll++) {
                             Thread.sleep(50);
-                            if (sameHkl(User32.INSTANCE.GetKeyboardLayout(threadId), targetHkl)) {
+                            if (sameLanguage(User32.INSTANCE.GetKeyboardLayout(threadId), targetHkl)) {
                                 System.out.println("[KeySwitch] Activated KLID " + normalizedId + " after " + attempt + " Alt+Shift press(es).");
                                 return;
                             }
@@ -156,9 +156,11 @@ public final class WindowsLayoutManager {
         }
     }
 
-    private static boolean sameHkl(Pointer first, Pointer second) {
+    // HKL is an opaque handle; compare its LANGID (low 16 bits), not the full pointer.
+    // This still distinguishes KLIDs such as German (Germany) 0407 and German (Austria) 0C07.
+    private static boolean sameLanguage(Pointer first, Pointer second) {
         return first != null && second != null
-                && Pointer.nativeValue(first) == Pointer.nativeValue(second);
+                && (Pointer.nativeValue(first) & 0xFFFFL) == (Pointer.nativeValue(second) & 0xFFFFL);
     }
 
     private static String formatHkl(Pointer hkl) {
