@@ -36,7 +36,7 @@ jobs:
           gradle-version: '9.8.0'
       - name: Compile and build
         run: >-
-          gradle --no-daemon --max-workers=1 --project-dir build26x clean build
+          gradle --no-daemon --stacktrace --max-workers=1 --project-dir build26x clean build
           -Pminecraft_version=${{ matrix.minecraft }}
           -Ploader_version=${{ matrix.loader }}
           -Pmodmenu_version=${{ matrix.modmenu }}
