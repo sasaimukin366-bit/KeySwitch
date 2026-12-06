@@ -30,7 +30,6 @@ public final class WindowsLayoutManager {
         Pointer GetForegroundWindow();
         int GetWindowThreadProcessId(Pointer window, IntByReference processId);
         Pointer GetKeyboardLayout(int threadId);
-        Pointer LoadKeyboardLayoutW(String layoutId, int flags);
         void keybd_event(byte virtualKey, byte scanCode, int flags, Pointer extraInfo);
     }
 
@@ -81,17 +80,16 @@ public final class WindowsLayoutManager {
     public static void switchTo(String targetId) {
         if (!isWindows() || targetId == null || targetId.isBlank()) return;
         String normalizedId = targetId.trim().toUpperCase();
+        int targetLangId = parseLanguageId(normalizedId);
+        if (targetLangId < 0) {
+            System.err.println("[KeySwitch] Invalid KLID: " + normalizedId);
+            return;
+        }
 
         CompletableFuture.runAsync(() -> {
             synchronized (SWITCH_LOCK) {
                 try {
-                    // Load the requested KLID without activating it on this worker thread.
-                    Pointer targetHkl = User32.INSTANCE.LoadKeyboardLayoutW(normalizedId, 0);
-                    if (targetHkl == null || Pointer.nativeValue(targetHkl) == 0) {
-                        System.err.println("[KeySwitch] Windows could not load keyboard layout: " + normalizedId);
-                        return;
-                    }
-
+                    // Never load/activate a layout just to inspect the current one.
                     Pointer gameWindow = User32.INSTANCE.GetForegroundWindow();
                     if (gameWindow == null) {
                         System.err.println("[KeySwitch] No foreground window; cannot send Alt+Shift.");
@@ -106,12 +104,11 @@ public final class WindowsLayoutManager {
                     }
 
                     for (int attempt = 1; attempt <= MAX_SWITCH_ATTEMPTS; attempt++) {
-                        if (sameLanguage(User32.INSTANCE.GetKeyboardLayout(threadId), targetHkl)) {
-                            System.out.println("[KeySwitch] Activated KLID " + normalizedId + " after " + (attempt - 1) + " Alt+Shift press(es).");
+                        if (sameLanguage(User32.INSTANCE.GetKeyboardLayout(threadId), targetLangId)) {
+                            System.out.println("[KeySwitch] KLID " + normalizedId + " is already active; no shortcut sent.");
                             return;
                         }
 
-                        // Do not send a global shortcut if Minecraft has lost focus.
                         Pointer foreground = User32.INSTANCE.GetForegroundWindow();
                         if (foreground == null || Pointer.nativeValue(foreground) != Pointer.nativeValue(gameWindow)) {
                             System.err.println("[KeySwitch] Minecraft lost foreground focus; stopping layout switch.");
@@ -120,20 +117,20 @@ public final class WindowsLayoutManager {
 
                         tapAltShift();
 
-                        // Give Windows time to process the shortcut, then verify the target UI thread.
-                        for (int poll = 0; poll < 6; poll++) {
-                            Thread.sleep(50);
-                            if (sameLanguage(User32.INSTANCE.GetKeyboardLayout(threadId), targetHkl)) {
-                                System.out.println("[KeySwitch] Activated KLID " + normalizedId + " after " + attempt + " Alt+Shift press(es).");
+                        for (int poll = 0; poll < 5; poll++) {
+                            Thread.sleep(20);
+                            if (sameLanguage(User32.INSTANCE.GetKeyboardLayout(threadId), targetLangId)) {
+                                System.out.println("[KeySwitch] Activated language " + String.format("%04X", targetLangId)
+                                        + " after " + attempt + " Alt+Shift press(es).");
                                 return;
                             }
                         }
                     }
 
                     Pointer actual = User32.INSTANCE.GetKeyboardLayout(threadId);
-                    System.err.println("[KeySwitch] KLID " + normalizedId + " was not activated after "
-                            + MAX_SWITCH_ATTEMPTS + " Alt+Shift press(es). Current HKL: " + formatHkl(actual)
-                            + ", target HKL: " + formatHkl(targetHkl)
+                    System.err.println("[KeySwitch] Language " + String.format("%04X", targetLangId)
+                            + " was not activated after " + MAX_SWITCH_ATTEMPTS + " Alt+Shift press(es)."
+                            + " Current HKL: " + formatHkl(actual)
                             + ". Check the Windows input-language switching hotkey and installed layouts.");
                 } catch (Exception exception) {
                     System.err.println("[KeySwitch] Alt+Shift layout switching failed: " + exception.getMessage());
@@ -156,11 +153,15 @@ public final class WindowsLayoutManager {
         }
     }
 
-    // HKL is an opaque handle; compare its LANGID (low 16 bits), not the full pointer.
-    // This still distinguishes KLIDs such as German (Germany) 0407 and German (Austria) 0C07.
-    private static boolean sameLanguage(Pointer first, Pointer second) {
-        return first != null && second != null
-                && (Pointer.nativeValue(first) & 0xFFFFL) == (Pointer.nativeValue(second) & 0xFFFFL);
+    // KLID is eight hex digits: the last four digits are its LANGID.
+    private static int parseLanguageId(String klid) {
+        if (klid == null || !klid.matches("(?i)[0-9a-f]{8}")) return -1;
+        return Integer.parseInt(klid.substring(4), 16);
+    }
+
+    private static boolean sameLanguage(Pointer currentHkl, int targetLangId) {
+        return currentHkl != null
+                && (Pointer.nativeValue(currentHkl) & 0xFFFFL) == (targetLangId & 0xFFFFL);
     }
 
     private static String formatHkl(Pointer hkl) {
