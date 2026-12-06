@@ -8,7 +8,7 @@ repositories {
 
 version = project.mod_version
 
-tasks.named("remapJar", Jar) {
+tasks.named("remapJar") {
     archiveFileName = "KeySwitcher-1.0.0-${project.minecraft_version}.jar"
 }
 group = project.maven_group
