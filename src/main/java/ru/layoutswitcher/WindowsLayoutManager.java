@@ -118,7 +118,7 @@ public final class WindowsLayoutManager {
                         tapAltShift();
 
                         for (int poll = 0; poll < 5; poll++) {
-                            Thread.sleep(20);
+                            // Check immediately; do not add an artificial delay between layout-switch attempts.
                             if (sameLanguage(User32.INSTANCE.GetKeyboardLayout(threadId), targetLangId)) {
                                 System.out.println("[KeySwitch] Activated language " + String.format("%04X", targetLangId)
                                         + " after " + attempt + " Alt+Shift press(es).");
