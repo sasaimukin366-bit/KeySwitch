@@ -4,10 +4,8 @@ plugins {
 
 version = project.mod_version
 
-tasks.withType(Jar).configureEach {
-    if (name == "remapJar") {
-        archiveFileName = "KeySwitcher-1.0.0-${project.minecraft_version}.jar"
-    }
+tasks.named("jar", Jar) {
+    archiveFileName = "KeySwitcher-1.0.0-${project.minecraft_version}.jar"
 }
 group = project.maven_group
 base { archivesName = project.archives_base_name }
