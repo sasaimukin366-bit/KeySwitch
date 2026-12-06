@@ -15,8 +15,11 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 public final class WindowsLayoutManager {
-    private static final int WM_INPUTLANGCHANGEREQUEST = 0x0050;
-    private static final int KLF_ACTIVATE = 0x00000001;
+    private static final int VK_MENU = 0x12;
+    private static final int VK_SHIFT = 0x10;
+    private static final int KEYEVENTF_KEYUP = 0x0002;
+    private static final int MAX_SWITCH_ATTEMPTS = 64;
+    private static final Object SWITCH_LOCK = new Object();
 
     public record Layout(String id, String name) {
         @Override public String toString() { return name; }
@@ -28,8 +31,7 @@ public final class WindowsLayoutManager {
         int GetWindowThreadProcessId(Pointer window, IntByReference processId);
         Pointer GetKeyboardLayout(int threadId);
         Pointer LoadKeyboardLayoutW(String layoutId, int flags);
-        boolean SendMessageTimeoutW(Pointer window, int message, Pointer wParam, Pointer lParam,
-                                    int flags, int timeout, com.sun.jna.ptr.PointerByReference result);
+        void keybd_event(byte virtualKey, byte scanCode, int flags, Pointer extraInfo);
     }
 
     private static volatile List<Layout> layouts = List.of();
@@ -72,61 +74,86 @@ public final class WindowsLayoutManager {
     }
 
     /**
-     * Activates the exact HKL returned by LoadKeyboardLayoutW on the foreground
-     * window's thread. Uses a synchronous input-language request so the target
-     * window processes the requested HKL before we verify it. Never cycles layouts.
+     * Sends one Alt+Shift chord at a time to the foreground Minecraft window.
+     * After every chord, checks that window thread's HKL and repeats until the
+     * requested layout is active or the safety limit is reached.
      */
     public static void switchTo(String targetId) {
         if (!isWindows() || targetId == null || targetId.isBlank()) return;
         String normalizedId = targetId.trim().toUpperCase();
+
         CompletableFuture.runAsync(() -> {
-            try {
-                Pointer targetHkl = User32.INSTANCE.LoadKeyboardLayoutW(normalizedId, KLF_ACTIVATE);
-                if (targetHkl == null || Pointer.nativeValue(targetHkl) == 0) {
-                    System.err.println("[KeySwitch] Windows could not load keyboard layout: " + normalizedId);
-                    return;
+            synchronized (SWITCH_LOCK) {
+                try {
+                    // Load the requested KLID without activating it on this worker thread.
+                    Pointer targetHkl = User32.INSTANCE.LoadKeyboardLayoutW(normalizedId, 0);
+                    if (targetHkl == null || Pointer.nativeValue(targetHkl) == 0) {
+                        System.err.println("[KeySwitch] Windows could not load keyboard layout: " + normalizedId);
+                        return;
+                    }
+
+                    Pointer gameWindow = User32.INSTANCE.GetForegroundWindow();
+                    if (gameWindow == null) {
+                        System.err.println("[KeySwitch] No foreground window; cannot send Alt+Shift.");
+                        return;
+                    }
+
+                    IntByReference processId = new IntByReference();
+                    int threadId = User32.INSTANCE.GetWindowThreadProcessId(gameWindow, processId);
+                    if (threadId == 0 || Integer.toUnsignedLong(processId.getValue()) != ProcessHandle.current().pid()) {
+                        System.err.println("[KeySwitch] Foreground window does not belong to the Minecraft process; refusing to send Alt+Shift.");
+                        return;
+                    }
+
+                    for (int attempt = 1; attempt <= MAX_SWITCH_ATTEMPTS; attempt++) {
+                        if (sameHkl(User32.INSTANCE.GetKeyboardLayout(threadId), targetHkl)) {
+                            System.out.println("[KeySwitch] Activated KLID " + normalizedId + " after " + (attempt - 1) + " Alt+Shift press(es).");
+                            return;
+                        }
+
+                        // Do not send a global shortcut if Minecraft has lost focus.
+                        Pointer foreground = User32.INSTANCE.GetForegroundWindow();
+                        if (foreground == null || Pointer.nativeValue(foreground) != Pointer.nativeValue(gameWindow)) {
+                            System.err.println("[KeySwitch] Minecraft lost foreground focus; stopping layout switch.");
+                            return;
+                        }
+
+                        tapAltShift();
+
+                        // Give Windows time to process the shortcut, then verify the target UI thread.
+                        for (int poll = 0; poll < 6; poll++) {
+                            Thread.sleep(50);
+                            if (sameHkl(User32.INSTANCE.GetKeyboardLayout(threadId), targetHkl)) {
+                                System.out.println("[KeySwitch] Activated KLID " + normalizedId + " after " + attempt + " Alt+Shift press(es).");
+                                return;
+                            }
+                        }
+                    }
+
+                    Pointer actual = User32.INSTANCE.GetKeyboardLayout(threadId);
+                    System.err.println("[KeySwitch] KLID " + normalizedId + " was not activated after "
+                            + MAX_SWITCH_ATTEMPTS + " Alt+Shift press(es). Current HKL: " + formatHkl(actual)
+                            + ", target HKL: " + formatHkl(targetHkl)
+                            + ". Check the Windows input-language switching hotkey and installed layouts.");
+                } catch (Exception exception) {
+                    System.err.println("[KeySwitch] Alt+Shift layout switching failed: " + exception.getMessage());
                 }
-
-                for (int attempt = 1; attempt <= 3; attempt++) {
-                    Pointer window = User32.INSTANCE.GetForegroundWindow();
-                    if (window == null) {
-                        System.err.println("[KeySwitch] No foreground window; cannot change input layout.");
-                        return;
-                    }
-
-                    int threadId = User32.INSTANCE.GetWindowThreadProcessId(window, new IntByReference());
-                    if (threadId == 0) {
-                        System.err.println("[KeySwitch] Could not identify the foreground window thread.");
-                        return;
-                    }
-
-                    if (sameHkl(User32.INSTANCE.GetKeyboardLayout(threadId), targetHkl)) return;
-
-                    com.sun.jna.ptr.PointerByReference messageResult = new com.sun.jna.ptr.PointerByReference();
-                    boolean delivered = User32.INSTANCE.SendMessageTimeoutW(
-                            window, WM_INPUTLANGCHANGEREQUEST, null, targetHkl,
-                            0x0002, 1500, messageResult);
-                    if (!delivered) {
-                        System.err.println("[KeySwitch] Windows did not process the requested input-layout change: " + normalizedId);
-                        return;
-                    }
-
-                    for (int poll = 0; poll < 10; poll++) {
-                        Thread.sleep(100);
-                        if (sameHkl(User32.INSTANCE.GetKeyboardLayout(threadId), targetHkl)) return;
-                    }
-                }
-
-                Pointer window = User32.INSTANCE.GetForegroundWindow();
-                int threadId = window == null ? 0
-                        : User32.INSTANCE.GetWindowThreadProcessId(window, new IntByReference());
-                Pointer actual = threadId == 0 ? null : User32.INSTANCE.GetKeyboardLayout(threadId);
-                System.err.println("[KeySwitch] Requested HKL " + formatHkl(targetHkl)
-                        + " for KLID " + normalizedId + ", but foreground thread still has " + formatHkl(actual));
-            } catch (Exception exception) {
-                System.err.println("[KeySwitch] Direct layout switch failed: " + exception.getMessage());
             }
         });
+    }
+
+    /**
+     * Emits one complete Alt+Shift chord (press, press, release, release).
+     * The finally block guarantees that neither modifier remains logically held.
+     */
+    private static void tapAltShift() {
+        User32.INSTANCE.keybd_event((byte) VK_MENU, (byte) 0, 0, null);
+        try {
+            User32.INSTANCE.keybd_event((byte) VK_SHIFT, (byte) 0, 0, null);
+            User32.INSTANCE.keybd_event((byte) VK_SHIFT, (byte) 0, KEYEVENTF_KEYUP, null);
+        } finally {
+            User32.INSTANCE.keybd_event((byte) VK_MENU, (byte) 0, KEYEVENTF_KEYUP, null);
+        }
     }
 
     private static boolean sameHkl(Pointer first, Pointer second) {
