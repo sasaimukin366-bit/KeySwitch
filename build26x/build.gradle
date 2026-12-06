@@ -4,8 +4,8 @@ plugins {
 
 version = project.mod_version
 
-tasks.configureEach {
-    if (name == "remapJar") {
+tasks.withType(Jar).configureEach {
+    if (archiveClassifier.getOrElse("") != "sources") {
         archiveFileName = "KeySwitcher-1.0.0-${project.minecraft_version}.jar"
     }
 }
