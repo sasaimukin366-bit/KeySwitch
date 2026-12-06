@@ -124,6 +124,7 @@ public final class WindowsLayoutManager {
                                         + " after " + attempt + " Alt+Shift press(es).");
                                 return;
                             }
+                            Thread.sleep(1);
                         }
                     }
 
