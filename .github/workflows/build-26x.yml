@@ -40,8 +40,8 @@ jobs:
           -Pminecraft_version=${{ matrix.minecraft }}
           -Ploader_version=${{ matrix.loader }}
           -Pmodmenu_version=${{ matrix.modmenu }}
-          -Pmod_version=${{ matrix.minecraft }}
-          -Parchives_base_name=keyswitch-${{ matrix.minecraft }}
+          -Pmod_version=1.0.0
+          -Parchives_base_name=KeySwitcher
       - uses: actions/upload-artifact@v4
         with:
           name: keyswitch-minecraft-${{ matrix.minecraft }}
